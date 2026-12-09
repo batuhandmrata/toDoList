@@ -4,6 +4,7 @@ import AddItemForm from "./components/AddItemForm";
 import FilterButtons from "./components/FilterButtons";
 import ListItems from "./components/ListItems";
 import ClearButton from "./components/ClearButton";
+import SupabaseConnectionCheck from "./components/SupabaseConnectionCheck";
 import { useState } from "react";
 
 const urunler = [
@@ -24,6 +25,7 @@ export default function App() {
   return (
     <div className="container">
       <Header />
+      <SupabaseConnectionCheck />
       <AddItemForm onAddItem={handleAddItem} />
       <FilterButtons />
       <ListItems items={items} />
