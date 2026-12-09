@@ -104,3 +104,22 @@ Supabase kullanıcı kimliğidir.
 Yerel geliştirme için `.env` dosyasını oluşturup `npx netlify-cli dev` ile
 çalıştırın. Giriş ve veritabanı işlemleri Netlify Function ve Supabase oturumu
 gerektirdiğinden yalnızca `npm run dev` yeterli değildir.
+
+## Faz 2 migration ve Storage
+
+Gelişmiş sipariş/numune özellikleri için
+`supabase/migrations/20261209190000_phase2_schema.sql` dosyası oluşturulmuştur.
+Dosya otomatik olarak çalıştırılmaz.
+
+Supabase Dashboard → SQL Editor içinde migration dosyasının tamamını çalıştırın:
+
+- `orders` ve `samples` tablolarına koli, palet, tamamlanma ve üç fotoğraf alanı eklenir.
+- `production_logs` tablosuna soft-delete ve son düzenleme alanları eklenir.
+- `order_materials` ve `sample_materials` tabloları oluşturulur.
+- Private `mod-display-products` Storage bucket'ı ve authenticated-only Storage politikaları oluşturulur.
+- Sipariş, numune, üretim geçmişi ve malzeme tablolarına sınırlı authenticated CRUD politikaları eklenir.
+- Mevcut kolon ve değerler değiştirilmez; `IF NOT EXISTS`/politikası kontrolü geriye dönük uyumlu çalışır.
+
+Migration uygulanmadan fotoğraf yükleme, yeni kolonlar, malzeme tabloları, soft-delete
+ve kalıcı silme özellikleri çalışmaz veya gerekli alan hatası döndürür. UI işlemi
+başarılı mesajıyla kandırmaz.

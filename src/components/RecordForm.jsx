@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PRODUCTION_STATUSES, RECORD_TYPES } from "../data/records";
 import { getTodayInIstanbul } from "../utils/dates";
 
@@ -15,6 +15,8 @@ function getInitialValues(type, record) {
         : record?.order_date ?? "",
     due_date: record?.due_date ?? "",
     notes: record?.notes ?? "",
+    package_size: record?.package_size ?? "",
+    pallet_info: record?.pallet_info ?? "",
     status: record?.status ?? PRODUCTION_STATUSES[0],
   };
 }
@@ -24,6 +26,21 @@ export default function RecordForm({ type, record, onClose, onSave }) {
   const [values, setValues] = useState(() => getInitialValues(type, record));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [initialValues] = useState(() =>
+    JSON.stringify(getInitialValues(type, record))
+  );
+  const dirty = JSON.stringify(values) !== initialValues;
+
+  useEffect(() => {
+    function handleBeforeUnload(event) {
+      if (dirty) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [dirty]);
 
   function updateField(event) {
     const { name, value } = event.target;
@@ -48,6 +65,8 @@ export default function RecordForm({ type, record, onClose, onSave }) {
       due_date: values.due_date,
       notes: values.notes,
       status: values.status,
+      package_size: values.package_size,
+      pallet_info: values.pallet_info,
     };
     if (type === "orders") {
       payload.order_date = values.order_date;
@@ -194,6 +213,30 @@ export default function RecordForm({ type, record, onClose, onSave }) {
                   </option>
                 ))}
               </select>
+            </label>
+
+            <label className="form-field">
+              <span>Koli Ölçüsü <small className="text-secondary">(isteğe bağlı)</small></span>
+              <input
+                className="form-control"
+                maxLength={200}
+                name="package_size"
+                onChange={updateField}
+                placeholder="120 x 80 x 45 cm"
+                value={values.package_size}
+              />
+            </label>
+
+            <label className="form-field">
+              <span>Palet Bilgisi <small className="text-secondary">(isteğe bağlı)</small></span>
+              <input
+                className="form-control"
+                maxLength={200}
+                name="pallet_info"
+                onChange={updateField}
+                placeholder="20'li palet veya 50 adet/palet"
+                value={values.pallet_info}
+              />
             </label>
 
             <label className="form-field form-field-wide">

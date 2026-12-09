@@ -32,7 +32,7 @@ export default function Login() {
     <main className="login-page">
       <section className="login-card card shadow-sm">
         <div className="card-body p-4 p-md-5">
-          <div className="login-brand">MOD DISPLAY</div>
+          <img alt="Mod Display" className="login-logo" src="/mod-display-logo.svg" />
           <p className="login-subtitle">Sipariş ve numune takip sistemi</p>
           <h1 className="h4 mb-2">Çalışan girişi</h1>
           <p className="text-secondary mb-4">

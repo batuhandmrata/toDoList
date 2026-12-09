@@ -24,6 +24,7 @@ function RecordActions({
   onComplete,
   onArchive,
   onRestore,
+  onDelete,
 }) {
   return (
     <div className="record-actions">
@@ -35,14 +36,24 @@ function RecordActions({
         Detay
       </button>
       {archivedView ? (
-        <button
-          className="btn btn-sm btn-outline-primary"
-          disabled={busy}
-          onClick={() => onRestore(type, record)}
-          type="button"
-        >
-          Aktife al
-        </button>
+        <>
+          <button
+            className="btn btn-sm btn-outline-primary"
+            disabled={busy}
+            onClick={() => onRestore(type, record)}
+            type="button"
+          >
+            Aktife al
+          </button>
+          <button
+            className="btn btn-sm btn-outline-danger"
+            disabled={busy}
+            onClick={() => onDelete(type, record)}
+            type="button"
+          >
+            Sil
+          </button>
+        </>
       ) : (
         <>
           <button
@@ -67,6 +78,14 @@ function RecordActions({
             type="button"
           >
             Arşivle
+          </button>
+          <button
+            className="btn btn-sm btn-outline-danger"
+            disabled={busy}
+            onClick={() => onDelete(type, record)}
+            type="button"
+          >
+            Sil
           </button>
         </>
       )}
@@ -93,6 +112,8 @@ export default function RecordTable({
   onComplete,
   onArchive,
   onRestore,
+  onDelete,
+  photoUrls,
 }) {
   if (items.length === 0) {
     return (
@@ -110,6 +131,7 @@ export default function RecordTable({
         <table className="table align-middle record-table">
           <thead>
             <tr>
+              <th>Fotoğraf</th>
               <th>Müşteri / kayıt</th>
               <th>Adet</th>
               <th>Renk / RAL</th>
@@ -121,6 +143,20 @@ export default function RecordTable({
           <tbody>
             {items.map(({ type, record }) => (
               <tr key={`${type}-${record.id}`}>
+                <td>
+                  {(() => {
+                    const slot = record.main_photo_slot && [1,2,3].includes(record.main_photo_slot)
+                      ? record.main_photo_slot
+                      : [1,2,3].find((item) => record[`photo_${item}_path`]);
+                    const path = slot ? record[`photo_${slot}_path`] : null;
+                    const url = path ? photoUrls?.[path] : null;
+                    return url ? (
+                      <img className="record-list-photo" alt="" src={url} />
+                    ) : (
+                      <div className="record-list-photo record-list-photo-empty" aria-label="Fotoğraf yok">—</div>
+                    );
+                  })()}
+                </td>
                 <td>
                   <div className="record-primary">{record.customer}</div>
                   <div className="record-secondary">{record[RECORD_TYPES[type].nameField]}</div>
@@ -143,6 +179,7 @@ export default function RecordTable({
                     onComplete={onComplete}
                     onDetails={onDetails}
                     onEdit={onEdit}
+                    onDelete={onDelete}
                     onRestore={onRestore}
                     record={record}
                     type={type}
@@ -158,6 +195,18 @@ export default function RecordTable({
         {items.map(({ type, record }) => (
           <article className="record-card" key={`${type}-${record.id}`}>
             <div className="record-card-heading">
+              {(() => {
+                const slot = record.main_photo_slot && [1,2,3].includes(record.main_photo_slot)
+                  ? record.main_photo_slot
+                  : [1,2,3].find((item) => record[`photo_${item}_path`]);
+                const path = slot ? record[`photo_${slot}_path`] : null;
+                const url = path ? photoUrls?.[path] : null;
+                return url ? (
+                  <img className="record-card-photo" alt="" src={url} />
+                ) : (
+                  <div className="record-card-photo record-card-photo-empty" aria-label="Fotoğraf yok">—</div>
+                );
+              })()}
               <div>
                 <span className="record-type-label">{RECORD_TYPES[type].label}</span>
                 <h2 className="h6 mb-1">{record[RECORD_TYPES[type].nameField]}</h2>
@@ -178,6 +227,7 @@ export default function RecordTable({
               onComplete={onComplete}
               onDetails={onDetails}
               onEdit={onEdit}
+              onDelete={onDelete}
               onRestore={onRestore}
               record={record}
               type={type}

@@ -1,109 +1,274 @@
 import { useEffect, useRef, useState } from "react";
 import {
   createProductionLog,
+  deleteMaterialRow,
+  loadMaterials,
   loadProductionLogs,
+  PRODUCTION_STATUSES,
   RECORD_TYPES,
+  saveMaterialRows,
+  softDeleteProductionLog,
   updateProductionLog,
+  updateProductionStatus,
 } from "../data/records";
 import { formatDate, formatTimestamp } from "../utils/dates";
+import PhotoManager from "./PhotoManager";
 
-export default function RecordDetails({ type, record, userId, onClose }) {
+const TABS = [
+  ["info", "Sipariş Bilgileri"],
+  ["materials", "Malzeme Dökümü"],
+  ["production", "Üretim"],
+  ["history", "Üretim Geçmişi"],
+];
+
+export default function RecordDetails({ type, record, userId, onClose, onRecordChange }) {
   const config = RECORD_TYPES[type];
+  const [activeTab, setActiveTab] = useState("info");
+  const [currentRecord, setCurrentRecord] = useState(record);
   const [logs, setLogs] = useState([]);
-  const [loadingLogs, setLoadingLogs] = useState(true);
+  const [loadingLogs, setLoadingLogs] = useState(false);
   const [logError, setLogError] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [editingDescription, setEditingDescription] = useState("");
+  const [productionStatus, setProductionStatus] = useState(
+    record.status || "Bekliyor"
+  );
+  const [productionNote, setProductionNote] = useState("");
+  const [materials, setMaterials] = useState([]);
+  const [loadingMaterials, setLoadingMaterials] = useState(false);
+  const [materialError, setMaterialError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const requestLock = useRef(false);
+  const lock = useRef(false);
+
+  useEffect(() => {
+    setCurrentRecord(record);
+    setProductionStatus(record.status || "Bekliyor");
+  }, [record]);
 
   useEffect(() => {
     let active = true;
     setLoadingLogs(true);
     setLogError("");
-
     loadProductionLogs(type, record.id)
       .then((result) => {
         if (active) setLogs(result);
       })
       .catch((error) => {
         if (active) {
-          setLogError(
-            error instanceof Error ? error.message : "Üretim geçmişi yüklenemedi."
-          );
+          setLogError(error instanceof Error ? error.message : "Üretim geçmişi yüklenemedi.");
         }
       })
       .finally(() => {
         if (active) setLoadingLogs(false);
       });
-
     return () => {
       active = false;
     };
   }, [type, record.id]);
 
+  useEffect(() => {
+    if (activeTab !== "materials") return;
+    let active = true;
+    setLoadingMaterials(true);
+    setMaterialError("");
+    loadMaterials(type, record.id)
+      .then((result) => {
+        if (active) setMaterials(result);
+      })
+      .catch((error) => {
+        if (active) {
+          setMaterialError(error instanceof Error ? error.message : "Malzeme dökümü yüklenemedi.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingMaterials(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, type, record.id]);
+
+  function updateRecordFromChild(next) {
+    setCurrentRecord(next);
+    onRecordChange?.(next);
+  }
+
+  async function refreshLogs() {
+    setLoadingLogs(true);
+    setLogError("");
+    try {
+      setLogs(await loadProductionLogs(type, record.id));
+    } catch (error) {
+      setLogError(error instanceof Error ? error.message : "Üretim geçmişi yüklenemedi.");
+    } finally {
+      setLoadingLogs(false);
+    }
+  }
+
   async function handleAddLog(event) {
     event.preventDefault();
-    if (requestLock.current) return;
-
-    requestLock.current = true;
+    if (lock.current) return;
+    lock.current = true;
     setBusy(true);
     setLogError("");
     setNotice("");
     try {
-      const created = await createProductionLog(
+      await createProductionLog(type, record.id, newDescription, userId);
+      setNewDescription("");
+      setNotice("Üretim bilgisi kaydedildi.");
+      await refreshLogs();
+    } catch (error) {
+      setLogError(error instanceof Error ? error.message : "Üretim bilgisi kaydedilemedi.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function handleStatusUpdate(event) {
+    event.preventDefault();
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setLogError("");
+    setNotice("");
+    try {
+      const updated = await updateProductionStatus(
         type,
         record.id,
-        newDescription,
-        userId
+        productionStatus,
+        productionNote,
+        currentRecord
       );
-      setLogs((current) => [created, ...current]);
-      setNewDescription("");
-      setNotice("Üretim geçmişine kayıt eklendi.");
+      updateRecordFromChild(updated);
+      setProductionStatus(updated.status);
+      setProductionNote("");
+      setNotice(
+        updated.is_completed
+          ? "Üretim tamamlandı ve kayıt arşive taşındı."
+          : "Üretim bilgisi kaydedildi."
+      );
+      await refreshLogs();
     } catch (error) {
-      setLogError(
-        error instanceof Error ? error.message : "Üretim kaydı eklenemedi."
-      );
+      setLogError(error instanceof Error ? error.message : "Üretim durumu güncellenemedi.");
     } finally {
-      requestLock.current = false;
+      lock.current = false;
       setBusy(false);
     }
   }
 
   async function handleUpdateLog(event, logId) {
     event.preventDefault();
-    if (requestLock.current) return;
-
-    requestLock.current = true;
+    if (lock.current) return;
+    lock.current = true;
     setBusy(true);
     setLogError("");
     setNotice("");
     try {
-      const updated = await updateProductionLog(logId, editingDescription);
-      setLogs((current) =>
-        current.map((log) => (log.id === updated.id ? updated : log))
-      );
+      await updateProductionLog(logId, editingDescription, userId);
       setEditingId(null);
       setEditingDescription("");
       setNotice("Üretim geçmişi güncellendi.");
+      await refreshLogs();
     } catch (error) {
-      setLogError(
-        error instanceof Error ? error.message : "Üretim geçmişi güncellenemedi."
-      );
+      setLogError(error instanceof Error ? error.message : "Üretim geçmişi güncellenemedi.");
     } finally {
-      requestLock.current = false;
+      lock.current = false;
       setBusy(false);
     }
   }
 
-  function startEditing(log) {
-    setEditingId(log.id);
-    setEditingDescription(log.description);
+  async function handleSoftDeleteLog(logId) {
+    if (lock.current) return;
+    if (!window.confirm("Bu üretim geçmişi kaydını gizlemek istiyor musunuz?")) return;
+    lock.current = true;
+    setBusy(true);
     setLogError("");
     setNotice("");
+    try {
+      await softDeleteProductionLog(logId, userId);
+      setNotice("Üretim geçmişi kaydı gizlendi.");
+      await refreshLogs();
+    } catch (error) {
+      setLogError(error instanceof Error ? error.message : "Üretim geçmişi silinemedi.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
   }
+
+  function addMaterialRow() {
+    setMaterials((current) => [
+      ...current,
+      {
+        id: null,
+        part_name: "",
+        material_type: "",
+        measure: "",
+        quantity: 1,
+      },
+    ]);
+  }
+
+  function updateMaterialRow(index, field, value) {
+    setMaterials((current) =>
+      current.map((row, rowIndex) =>
+        rowIndex === index ? { ...row, [field]: value } : row
+      )
+    );
+  }
+
+  async function removeMaterialRow(row, index) {
+    if (lock.current) return;
+    if (!row.id) {
+      setMaterials((current) => current.filter((_, rowIndex) => rowIndex !== index));
+      return;
+    }
+    lock.current = true;
+    setBusy(true);
+    setMaterialError("");
+    setNotice("");
+    try {
+      await deleteMaterialRow(type, row.id);
+      setMaterials((current) => current.filter((_, rowIndex) => rowIndex !== index));
+      setNotice("Malzeme satırı silindi.");
+    } catch (error) {
+      setMaterialError(error instanceof Error ? error.message : "Malzeme satırı silinemedi.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveMaterials(event) {
+    event.preventDefault();
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setMaterialError("");
+    setNotice("");
+    try {
+      const saved = await saveMaterialRows(type, record.id, materials);
+      setMaterials(saved);
+      setNotice("Malzeme dökümü kaydedildi.");
+    } catch (error) {
+      setMaterialError(error instanceof Error ? error.message : "Malzeme dökümü kaydedilemedi.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+
+  function printRecord() {
+    window.print();
+  }
+
+  const totalQuantity = materials.reduce(
+    (total, row) => total + (Number(row.quantity) || 0),
+    0
+  );
 
   return (
     <div
@@ -124,124 +289,315 @@ export default function RecordDetails({ type, record, userId, onClose }) {
           <div>
             <p className="eyebrow">{config.label} detayları</p>
             <h2 className="h4 mb-0" id="record-details-title">
-              {record[config.nameField]}
+              {currentRecord[config.nameField]}
             </h2>
           </div>
-          <button
-            aria-label="Detayları kapat"
-            className="btn-close"
-            disabled={busy}
-            onClick={onClose}
-            type="button"
-          />
+          <div className="detail-header-actions">
+            <button className="btn btn-sm btn-outline-secondary" onClick={printRecord} type="button">
+              PDF / Yazdır
+            </button>
+            <button
+              aria-label="Detayları kapat"
+              className="btn-close"
+              disabled={busy}
+              onClick={onClose}
+              type="button"
+            />
+          </div>
         </div>
 
-        <dl className="record-detail-grid">
-          <div><dt>Müşteri</dt><dd>{record.customer || "—"}</dd></div>
-          <div><dt>Adet</dt><dd>{record.quantity ?? "—"}</dd></div>
-          <div><dt>Renk / RAL</dt><dd>{record.color_ral || "—"}</dd></div>
-          {type === "orders" && (
-            <div><dt>Sipariş tarihi</dt><dd>{formatDate(record.order_date)}</dd></div>
-          )}
-          <div><dt>Termin tarihi</dt><dd>{formatDate(record.due_date)}</dd></div>
-          <div><dt>Üretim durumu</dt><dd>{record.status || "—"}</dd></div>
-          <div>
-            <dt>Kayıt işaretleri</dt>
-            <dd>
-              {record.is_completed ? "Tamamlandı" : "Tamamlanmadı"}
-              {" · "}
-              {record.is_archived ? "Arşivde" : "Aktif"}
-            </dd>
-          </div>
-          <div className="record-detail-wide">
-            <dt>Genel not</dt>
-            <dd className="record-note">{record.notes || "Not eklenmemiş."}</dd>
-          </div>
-        </dl>
+        {logError && <div className="alert alert-danger" role="alert">{logError}</div>}
+        {notice && <div className="alert alert-success" role="status">{notice}</div>}
 
-        <section className="production-history">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">Üretim</p>
-              <h3 className="h5 mb-0">Üretim geçmişi</h3>
-            </div>
-          </div>
-
-          {logError && <div className="alert alert-danger" role="alert">{logError}</div>}
-          {notice && <div className="alert alert-success" role="status">{notice}</div>}
-
-          <form className="production-log-form" onSubmit={handleAddLog}>
-            <label className="visually-hidden" htmlFor="new-production-log">
-              Üretim geçmişi açıklaması
-            </label>
-            <textarea
-              className="form-control"
-              disabled={busy}
-              id="new-production-log"
-              maxLength={5000}
-              onChange={(event) => setNewDescription(event.target.value)}
-              placeholder="Üretim sürecindeki gelişmeyi yaz..."
-              required
-              rows="2"
-              value={newDescription}
-            />
-            <button className="btn btn-primary" disabled={busy} type="submit">
-              {busy ? "Kaydediliyor..." : "Geçmişe ekle"}
+        <div className="detail-tabs" role="tablist">
+          {TABS.map(([id, label]) => (
+            <button
+              aria-selected={activeTab === id}
+              className={`detail-tab${activeTab === id ? " is-active" : ""}`}
+              key={id}
+              onClick={() => setActiveTab(id)}
+              role="tab"
+              type="button"
+            >
+              {type === "orders" ? label : label.replace("Sipariş", "Numune")}
             </button>
-          </form>
+          ))}
+        </div>
 
-          {loadingLogs ? (
-            <div className="inline-loading" role="status">Üretim geçmişi yükleniyor...</div>
-          ) : logs.length === 0 ? (
-            <p className="history-empty">Henüz üretim geçmişi kaydı yok.</p>
-          ) : (
-            <ol className="production-log-list">
-              {logs.map((log) => (
-                <li className="production-log-item" key={log.id}>
-                  <div className="production-log-meta">
-                    <time dateTime={log.created_at}>{formatTimestamp(log.created_at)}</time>
-                    <button
-                      className="btn btn-sm btn-link"
-                      disabled={busy}
-                      onClick={() => startEditing(log)}
-                      type="button"
-                    >
-                      Düzenle
-                    </button>
+        {activeTab === "info" && (
+          <div className="detail-info-tab">
+            <dl className="record-detail-grid">
+              <div><dt>Müşteri</dt><dd>{currentRecord.customer || "—"}</dd></div>
+              <div><dt>{config.nameLabel}</dt><dd>{currentRecord[config.nameField] || "—"}</dd></div>
+              <div><dt>Adet</dt><dd>{currentRecord.quantity ?? "—"}</dd></div>
+              <div><dt>Renk / RAL</dt><dd>{currentRecord.color_ral || "—"}</dd></div>
+              {type === "orders" && (
+                <div><dt>Sipariş tarihi</dt><dd>{formatDate(currentRecord.order_date)}</dd></div>
+              )}
+              <div><dt>Termin tarihi</dt><dd>{formatDate(currentRecord.due_date)}</dd></div>
+              <div><dt>Koli Ölçüsü</dt><dd>{currentRecord.package_size || "—"}</dd></div>
+              <div><dt>Palet Bilgisi</dt><dd>{currentRecord.pallet_info || "—"}</dd></div>
+              <div><dt>Üretim durumu</dt><dd>{currentRecord.status || "—"}</dd></div>
+              <div>
+                <dt>Kayıt işaretleri</dt>
+                <dd>
+                  {currentRecord.is_completed ? "Tamamlandı" : "Tamamlanmadı"} · {currentRecord.is_archived ? "Arşivde" : "Aktif"}
+                </dd>
+              </div>
+              {currentRecord.completed_at && (
+                <div><dt>Tamamlanma tarihi</dt><dd>{formatTimestamp(currentRecord.completed_at)}</dd></div>
+              )}
+              <div className="record-detail-wide">
+                <dt>Genel not</dt>
+                <dd className="record-note">{currentRecord.notes || "Not eklenmemiş."}</dd>
+              </div>
+            </dl>
+
+            <PhotoManager
+              onChange={updateRecordFromChild}
+              record={currentRecord}
+              type={type}
+            />
+          </div>
+        )}
+
+        {activeTab === "materials" && (
+          <section className="materials-tab">
+            <div className="section-heading">
+              <div>
+                <p className="eyebrow">Malzeme listesi</p>
+                <h3 className="h5 mb-0">Malzeme Dökümü</h3>
+              </div>
+              <div className="material-totals">
+                <span><strong>{materials.length}</strong> satır</span>
+                <span><strong>{totalQuantity}</strong> toplam adet</span>
+              </div>
+            </div>
+
+            {materialError && <div className="alert alert-danger" role="alert">{materialError}</div>}
+            {loadingMaterials ? (
+              <div className="inline-loading" role="status">Malzeme dökümü yükleniyor...</div>
+            ) : (
+              <form onSubmit={handleSaveMaterials}>
+                <div className="material-grid">
+                  <div className="material-grid-header">
+                    <span>#</span>
+                    <span>Parça Adı</span>
+                    <span>Malzeme Türü</span>
+                    <span>Ölçü</span>
+                    <span>Adet</span>
+                    <span />
                   </div>
-                  {editingId === log.id ? (
-                    <form onSubmit={(event) => handleUpdateLog(event, log.id)}>
-                      <textarea
-                        className="form-control mb-2"
-                        disabled={busy}
-                        maxLength={5000}
-                        onChange={(event) => setEditingDescription(event.target.value)}
+                  {materials.map((row, index) => (
+                    <div className="material-grid-row" key={row.id || `new-${index}`}>
+                      <span>{index + 1}</span>
+                      <input
+                        aria-label={`${index + 1}. parça adı`}
+                        className="form-control"
+                        maxLength={200}
+                        onChange={(event) => updateMaterialRow(index, "part_name", event.target.value)}
                         required
-                        rows="3"
-                        value={editingDescription}
+                        value={row.part_name}
                       />
-                      <div className="d-flex gap-2">
-                        <button className="btn btn-sm btn-primary" disabled={busy} type="submit">
-                          Kaydet
-                        </button>
+                      <input
+                        aria-label={`${index + 1}. malzeme türü`}
+                        className="form-control"
+                        maxLength={200}
+                        onChange={(event) => updateMaterialRow(index, "material_type", event.target.value)}
+                        value={row.material_type || ""}
+                      />
+                      <input
+                        aria-label={`${index + 1}. ölçü`}
+                        className="form-control"
+                        maxLength={200}
+                        onChange={(event) => updateMaterialRow(index, "measure", event.target.value)}
+                        value={row.measure || ""}
+                      />
+                      <input
+                        aria-label={`${index + 1}. adet`}
+                        className="form-control"
+                        min="1"
+                        onChange={(event) => updateMaterialRow(index, "quantity", event.target.value)}
+                        required
+                        step="1"
+                        type="number"
+                        value={row.quantity}
+                      />
+                      <button
+                        aria-label={`${index + 1}. satırı sil`}
+                        className="btn btn-sm btn-outline-danger"
+                        disabled={busy}
+                        onClick={() => removeMaterialRow(row, index)}
+                        type="button"
+                      >
+                        Sil
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {materials.length === 0 && (
+                  <p className="history-empty">Henüz malzeme dökümü satırı yok.</p>
+                )}
+                <div className="record-form-actions">
+                  <button className="btn btn-outline-secondary" disabled={busy} onClick={addMaterialRow} type="button">
+                    Satır ekle
+                  </button>
+                  <button className="btn btn-primary" disabled={busy} type="submit">
+                    {busy ? "Kaydediliyor..." : "Malzeme dökümünü kaydet"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        )}
+
+        {activeTab === "production" && (
+          <section className="production-tab">
+            <div className="production-status-card">
+              <div>
+                <p className="eyebrow">Mevcut üretim durumu</p>
+                <strong>{currentRecord.status || "Durum belirtilmedi"}</strong>
+              </div>
+              {currentRecord.completed_at && (
+                <div>
+                  <p className="eyebrow">Tamamlanma</p>
+                  <strong>{formatTimestamp(currentRecord.completed_at)}</strong>
+                </div>
+              )}
+            </div>
+            <form onSubmit={handleStatusUpdate}>
+              <div className="production-status-grid">
+                <label className="form-field">
+                  <span>Üretim aşaması</span>
+                  <select
+                    className="form-select"
+                    disabled={busy}
+                    onChange={(event) => setProductionStatus(event.target.value)}
+                    value={productionStatus}
+                  >
+                    {PRODUCTION_STATUSES.map((status) => (
+                      <option key={status} value={status}>{status}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="form-field">
+                  <span>Üretim notu <small className="text-secondary">(isteğe bağlı)</small></span>
+                  <textarea
+                    className="form-control"
+                    disabled={busy}
+                    maxLength={5000}
+                    onChange={(event) => setProductionNote(event.target.value)}
+                    placeholder="Bu aşamayla ilgili kısa not..."
+                    rows="3"
+                    value={productionNote}
+                  />
+                </label>
+              </div>
+              <div className="record-form-actions">
+                <button className="btn btn-primary" disabled={busy} type="submit">
+                  {busy ? "Kaydediliyor..." : "Üretim durumunu kaydet"}
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {activeTab === "history" && (
+          <section className="production-history">
+            <div className="section-heading">
+              <div>
+                <p className="eyebrow">Kayıt geçmişi</p>
+                <h3 className="h5 mb-0">Üretim Geçmişi</h3>
+              </div>
+            </div>
+            <form className="production-log-form" onSubmit={handleAddLog}>
+              <label className="visually-hidden" htmlFor="new-production-log">
+                Üretim geçmişi açıklaması
+              </label>
+              <textarea
+                className="form-control"
+                disabled={busy}
+                id="new-production-log"
+                maxLength={5000}
+                onChange={(event) => setNewDescription(event.target.value)}
+                placeholder="Üretim sürecindeki gelişmeyi yaz..."
+                required
+                rows="2"
+                value={newDescription}
+              />
+              <button className="btn btn-primary" disabled={busy} type="submit">
+                {busy ? "Kaydediliyor..." : "Geçmişe ekle"}
+              </button>
+            </form>
+            {loadingLogs ? (
+              <div className="inline-loading" role="status">Üretim geçmişi yükleniyor...</div>
+            ) : logs.length === 0 ? (
+              <p className="history-empty">Henüz üretim geçmişi kaydı yok.</p>
+            ) : (
+              <ol className="production-log-list">
+                {logs.map((log) => (
+                  <li className="production-log-item" key={log.id}>
+                    <div className="production-log-meta">
+                      <time dateTime={log.created_at}>{formatTimestamp(log.created_at)}</time>
+                      <div className="production-log-actions">
                         <button
-                          className="btn btn-sm btn-outline-secondary"
+                          className="btn btn-sm btn-link"
                           disabled={busy}
-                          onClick={() => setEditingId(null)}
+                          onClick={() => {
+                            setEditingId(log.id);
+                            setEditingDescription(log.description);
+                          }}
                           type="button"
                         >
-                          Vazgeç
+                          Düzenle
+                        </button>
+                        <button
+                          className="btn btn-sm btn-link text-danger"
+                          disabled={busy}
+                          onClick={() => handleSoftDeleteLog(log.id)}
+                          type="button"
+                        >
+                          Gizle
                         </button>
                       </div>
-                    </form>
-                  ) : (
-                    <p className="mb-0 production-log-description">{log.description}</p>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
+                    </div>
+                    {editingId === log.id ? (
+                      <form onSubmit={(event) => handleUpdateLog(event, log.id)}>
+                        <textarea
+                          className="form-control mb-2"
+                          disabled={busy}
+                          maxLength={5000}
+                          onChange={(event) => setEditingDescription(event.target.value)}
+                          required
+                          rows="3"
+                          value={editingDescription}
+                        />
+                        <div className="d-flex gap-2">
+                          <button className="btn btn-sm btn-primary" disabled={busy} type="submit">Kaydet</button>
+                          <button
+                            className="btn btn-sm btn-outline-secondary"
+                            disabled={busy}
+                            onClick={() => setEditingId(null)}
+                            type="button"
+                          >
+                            Vazgeç
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <p className="mb-0 production-log-description">{log.description}</p>
+                    )}
+                    {log.edited_at && (
+                      <small className="text-secondary d-block mt-1">
+                        Düzenlendi: {formatTimestamp(log.edited_at)}
+                      </small>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        )}
       </section>
     </div>
   );

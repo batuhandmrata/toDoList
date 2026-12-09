@@ -20,17 +20,24 @@ export const RECORD_TYPES = {
 export const PRODUCTION_STATUSES = [
   "Bekliyor",
   "Üretimde",
-  "Boyada",
+  "Boyanıyor",
   "Paketlemede",
   "Sevke Hazır",
-  "Tamamlandı",
+  "Sevk Edildi",
+  "Üretim Tamamlandı",
 ];
+
+const LEGACY_PRODUCTION_STATUSES = ["Boyada", "Tamamlandı"];
+const STATUS_ALIASES = {
+  Boyada: "Boyanıyor",
+  Tamamlandı: "Üretim Tamamlandı",
+};
+
+export const STORAGE_BUCKET = "mod-display-products";
 
 function getRecordConfig(type) {
   const config = RECORD_TYPES[type];
-  if (!config) {
-    throw new Error("Geçersiz kayıt türü.");
-  }
+  if (!config) throw new Error("Geçersiz kayıt türü.");
   return config;
 }
 
@@ -40,41 +47,96 @@ async function getAuthenticatedClient() {
   }
 
   const { data, error } = await supabase.auth.getSession();
-  if (error) {
-    throw new Error(`Oturum doğrulanamadı: ${error.message}`);
-  }
-  if (!data.session) {
-    throw new Error("Bu işlem için giriş yapmanız gerekiyor.");
-  }
-
+  if (error) throw new Error(`Oturum doğrulanamadı: ${error.message}`);
+  if (!data.session) throw new Error("Bu işlem için giriş yapmanız gerekiyor.");
   return { client: supabase, session: data.session };
 }
 
 function getDatabaseError(error, fallback) {
-  if (error.code === "42501") {
-    return new Error(
-      `${fallback} RLS veya veritabanı yetkisi işlemi engelledi; authenticated politikalarını kontrol edin.`
-    );
+  if (error?.code === "42501") {
+    return new Error(`${fallback} Oturum yetkisi veya RLS politikası işlemi engelledi.`);
   }
-  if (error.code === "23503") {
+  if (error?.code === "23503") {
     return new Error(`${fallback} İlişkili kayıt bulunamadı.`);
   }
-  if (error.code === "23514") {
+  if (error?.code === "23514") {
     return new Error(`${fallback} Veritabanı doğrulama kuralı işlemi reddetti.`);
   }
-  if (error.code === "42703" || error.code === "PGRST204") {
-    return new Error(`${fallback} Beklenen bir veritabanı kolonu bulunamadı.`);
+  if (error?.code === "42703" || error?.code === "PGRST204") {
+    return new Error(
+      `${fallback} Gerekli tablo alanı veya migration uygulanmamış olabilir. Supabase migration SQL dosyasını uygulayın.`
+    );
   }
-
-  return new Error(error.message ? `${fallback} ${error.message}` : fallback);
+  if (error?.message) return new Error(`${fallback} ${error.message}`);
+  return new Error(fallback);
 }
 
 async function unwrap(query, fallback) {
   const { data, error } = await query;
-  if (error) {
-    throw getDatabaseError(error, fallback);
-  }
+  if (error) throw getDatabaseError(error, fallback);
   return data;
+}
+
+export function normalizeProductionStatus(record) {
+  if (!record) return record;
+  if (!PRODUCTION_STATUSES.includes(record.status) && STATUS_ALIASES[record.status]) {
+    return { ...record, status: STATUS_ALIASES[record.status] };
+  }
+  if (
+    record.is_completed &&
+    record.status !== "Üretim Tamamlandı"
+  ) {
+    return { ...record, status: "Üretim Tamamlandı" };
+  }
+  return record;
+}
+
+export async function checkPhase2Schema() {
+  const { client } = await getAuthenticatedClient();
+  const newColumns = [
+    "package_size",
+    "pallet_info",
+    "completed_at",
+    "photo_1_path",
+    "photo_2_path",
+    "photo_3_path",
+    "main_photo_slot",
+  ];
+  const results = {};
+
+  for (const table of ["orders", "samples"]) {
+    const missing = [];
+    for (const column of newColumns) {
+      const { error } = await client
+        .from(table)
+        .select(column)
+        .limit(0);
+      if (error?.code === "42703" || error?.code === "PGRST204") {
+        missing.push(column);
+      }
+    }
+    results[table] = missing;
+  }
+
+  const productionColumns = [
+    "is_deleted",
+    "deleted_at",
+    "deleted_by",
+    "edited_at",
+    "edited_by",
+  ];
+  const missingProduction = [];
+  for (const column of productionColumns) {
+    const { error } = await client
+      .from("production_logs")
+      .select(column)
+      .limit(0);
+    if (error?.code === "42703" || error?.code === "PGRST204") {
+      missingProduction.push(column);
+    }
+  }
+  results.production_logs = missingProduction;
+  return results;
 }
 
 export async function loadRecords() {
@@ -96,7 +158,10 @@ export async function loadRecords() {
     ),
   ]);
 
-  return { orders, samples };
+  return {
+    orders: orders.map(normalizeProductionStatus),
+    samples: samples.map(normalizeProductionStatus),
+  };
 }
 
 function createRecordPayload(type, values) {
@@ -104,7 +169,6 @@ function createRecordPayload(type, values) {
   const quantity = Number(values.quantity);
   const customer = String(values.customer ?? "").trim();
   const name = String(values[nameField] ?? "").trim();
-
   if (!customer || !name || !Number.isInteger(quantity) || quantity < 1) {
     throw new Error("Müşteri, kayıt adı ve geçerli bir adet girin.");
   }
@@ -116,13 +180,14 @@ function createRecordPayload(type, values) {
     color_ral: String(values.color_ral ?? "").trim() || null,
     due_date: values.due_date || null,
     notes: String(values.notes ?? "").trim() || null,
-    status: values.status || PRODUCTION_STATUSES[0],
+    status: values.status || "Bekliyor",
+    package_size: String(values.package_size ?? "").trim() || null,
+    pallet_info: String(values.pallet_info ?? "").trim() || null,
   };
 
   if (type === "orders") {
     payload.order_date = values.order_date || null;
   }
-
   return payload;
 }
 
@@ -137,11 +202,26 @@ export async function createRecord(type, values) {
     created_at: timestamp,
     updated_at: timestamp,
   };
-
-  return unwrap(
-    client.from(config.table).insert(payload).select("*").single(),
-    `${config.label} kaydedilemedi.`
-  );
+  let recordResult = await client
+    .from(config.table)
+    .insert(payload)
+    .select("*")
+    .single();
+  if (recordResult.error && ["42703", "PGRST204"].includes(recordResult.error.code)) {
+    const legacyPayload = { ...payload };
+    delete legacyPayload.package_size;
+    delete legacyPayload.pallet_info;
+    recordResult = await client
+      .from(config.table)
+      .insert(legacyPayload)
+      .select("*")
+      .single();
+  }
+  if (recordResult.error) {
+    throw getDatabaseError(recordResult.error, `${config.label} kaydedilemedi.`);
+  }
+  const record = recordResult.data;
+  return normalizeProductionStatus(record);
 }
 
 export async function updateRecord(type, id, values) {
@@ -151,90 +231,477 @@ export async function updateRecord(type, id, values) {
     ...createRecordPayload(type, values),
     updated_at: new Date().toISOString(),
   };
-
-  return unwrap(
-    client.from(config.table).update(payload).eq("id", id).select("*").single(),
-    `${config.label} güncellenemedi.`
-  );
+  let recordResult = await client
+    .from(config.table)
+    .update(payload)
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (recordResult.error && ["42703", "PGRST204"].includes(recordResult.error.code)) {
+    const legacyPayload = { ...payload };
+    delete legacyPayload.package_size;
+    delete legacyPayload.pallet_info;
+    recordResult = await client
+      .from(config.table)
+      .update(legacyPayload)
+      .eq("id", id)
+      .select("*")
+      .single();
+  }
+  if (recordResult.error) {
+    throw getDatabaseError(recordResult.error, `${config.label} güncellenemedi.`);
+  }
+  const record = recordResult.data;
+  return normalizeProductionStatus(record);
 }
 
 export async function updateRecordFlags(type, id, flags) {
   const { client } = await getAuthenticatedClient();
   const config = getRecordConfig(type);
   const payload = { updated_at: new Date().toISOString() };
-
   for (const flag of ["is_completed", "is_archived"]) {
-    if (typeof flags[flag] === "boolean") {
-      payload[flag] = flags[flag];
-    }
+    if (typeof flags[flag] === "boolean") payload[flag] = flags[flag];
   }
-
   if (Object.keys(payload).length === 1) {
     throw new Error("Güncellenecek bir kayıt durumu seçilmedi.");
   }
+  if (flags.is_completed === false) payload.completed_at = null;
+  if (flags.is_completed === true) {
+    payload.completed_at = new Date().toISOString();
+    payload.status = "Üretim Tamamlandı";
+    payload.is_archived = true;
+  }
 
-  return unwrap(
-    client.from(config.table).update(payload).eq("id", id).select("*").single(),
-    `${config.label} durumu güncellenemedi.`
-  );
+  let recordResult = await client
+    .from(config.table)
+    .update(payload)
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (recordResult.error && ["42703", "PGRST204"].includes(recordResult.error.code)) {
+    const legacyPayload = { ...payload };
+    delete legacyPayload.completed_at;
+    recordResult = await client
+      .from(config.table)
+      .update(legacyPayload)
+      .eq("id", id)
+      .select("*")
+      .single();
+  }
+  if (recordResult.error) {
+    throw getDatabaseError(recordResult.error, `${config.label} durumu güncellenemedi.`);
+  }
+  const record = recordResult.data;
+  return normalizeProductionStatus(record);
+}
+
+export async function updateProductionStatus(type, id, status, note, currentRecord) {
+  const { client, session } = await getAuthenticatedClient();
+  const config = getRecordConfig(type);
+  if (!PRODUCTION_STATUSES.includes(status)) {
+    throw new Error("Geçersiz üretim aşaması.");
+  }
+
+  const isProductionComplete = status === "Üretim Tamamlandı";
+  const alreadyComplete =
+    isProductionComplete &&
+    (currentRecord?.is_completed === true ||
+      currentRecord?.status === "Üretim Tamamlandı");
+  if (alreadyComplete) {
+    return normalizeProductionStatus(currentRecord);
+  }
+
+  const timestamp = new Date().toISOString();
+  const payload = {
+    status,
+    updated_at: timestamp,
+  };
+  if (isProductionComplete) {
+    payload.is_completed = true;
+    payload.is_archived = true;
+    payload.completed_at = timestamp;
+  }
+
+  let recordResult = await client
+    .from(config.table)
+    .update(payload)
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (recordResult.error && ["42703", "PGRST204"].includes(recordResult.error.code)) {
+    const legacyPayload = { ...payload };
+    delete legacyPayload.completed_at;
+    recordResult = await client
+      .from(config.table)
+      .update(legacyPayload)
+      .eq("id", id)
+      .select("*")
+      .single();
+  }
+  if (recordResult.error) {
+    throw getDatabaseError(recordResult.error, "Üretim durumu güncellenemedi.");
+  }
+  const record = recordResult.data;
+
+  const foreignKey = type === "orders" ? "order_id" : "sample_id";
+  const description =
+    String(note ?? "").trim() ||
+    (isProductionComplete
+      ? "Üretim tamamlandı; kayıt otomatik olarak arşivlendi."
+      : `Üretim durumu güncellendi: ${status}`);
+
+  const logPayload = {
+      [foreignKey]: id,
+      description,
+      author_id: session.user.id,
+      created_at: timestamp,
+      is_deleted: false,
+  };
+  const logResult = await client.from("production_logs").insert(logPayload);
+  if (logResult.error) {
+    if (["42703", "PGRST204"].includes(logResult.error.code)) {
+      delete logPayload.is_deleted;
+      await unwrap(
+        client.from("production_logs").insert(logPayload),
+        "Üretim geçmişi kaydedilemedi."
+      );
+    } else {
+      throw getDatabaseError(logResult.error, "Üretim geçmişi kaydedilemedi.");
+    }
+  }
+
+  return normalizeProductionStatus(record);
 }
 
 export async function loadProductionLogs(type, recordId) {
   const { client } = await getAuthenticatedClient();
   getRecordConfig(type);
   const foreignKey = type === "orders" ? "order_id" : "sample_id";
-
-  return unwrap(
-    client
-      .from("production_logs")
-      .select("*")
-      .eq(foreignKey, recordId)
-      .order("created_at", { ascending: false }),
-    "Üretim geçmişi yüklenemedi."
-  );
+  const filtered = await client
+    .from("production_logs")
+    .select("*")
+    .eq(foreignKey, recordId)
+    .order("created_at", { ascending: false })
+    .or("is_deleted.is.false,is_deleted.is.null");
+  if (!filtered.error) return filtered.data;
+  if (["42703", "PGRST204"].includes(filtered.error.code)) {
+    return unwrap(
+      client
+        .from("production_logs")
+        .select("*")
+        .eq(foreignKey, recordId)
+        .order("created_at", { ascending: false }),
+      "Üretim geçmişi yüklenemedi."
+    );
+  }
+  throw getDatabaseError(filtered.error, "Üretim geçmişi yüklenemedi.");
 }
 
 export async function createProductionLog(type, recordId, description, authorId) {
   const { client } = await getAuthenticatedClient();
-  const config = getRecordConfig(type);
+  getRecordConfig(type);
   const foreignKey = type === "orders" ? "order_id" : "sample_id";
   const text = String(description ?? "").trim();
-  const createdAt = new Date().toISOString();
-
-  if (!text) {
-    throw new Error("Üretim geçmişi açıklaması boş olamaz.");
-  }
-  if (!authorId) {
-    throw new Error("Oturum açmış kullanıcının kimliği bulunamadı.");
-  }
-
+  if (!text) throw new Error("Üretim geçmişi açıklaması boş olamaz.");
+  if (!authorId) throw new Error("Oturum açmış kullanıcının kimliği bulunamadı.");
   const payload = {
-    [foreignKey]: recordId,
-    description: text,
-    author_id: authorId,
-    created_at: createdAt,
+      [foreignKey]: recordId,
+      description: text,
+      author_id: authorId,
+      created_at: new Date().toISOString(),
+      is_deleted: false,
   };
-
-  return unwrap(
-    client.from("production_logs").insert(payload).select("*").single(),
-    `${config.label} üretim kaydı eklenemedi.`
-  );
+  const withSoftDelete = await client
+    .from("production_logs")
+    .insert(payload)
+    .select("*")
+    .single();
+  if (!withSoftDelete.error) return withSoftDelete.data;
+  if (["42703", "PGRST204"].includes(withSoftDelete.error.code)) {
+    delete payload.is_deleted;
+    return unwrap(
+      client.from("production_logs").insert(payload).select("*").single(),
+      "Üretim kaydı eklenemedi."
+    );
+  }
+  throw getDatabaseError(withSoftDelete.error, "Üretim kaydı eklenemedi.");
 }
 
-export async function updateProductionLog(logId, description) {
+export async function updateProductionLog(logId, description, authorId) {
   const { client } = await getAuthenticatedClient();
   const text = String(description ?? "").trim();
-  if (!text) {
-    throw new Error("Üretim geçmişi açıklaması boş olamaz.");
-  }
-
-  return unwrap(
-    client
+  if (!text) throw new Error("Üretim geçmişi açıklaması boş olamaz.");
+  const payload = {
+    description: text,
+    edited_at: new Date().toISOString(),
+    edited_by: authorId,
+  };
+  const updated = await client
+    .from("production_logs")
+    .update(payload)
+    .eq("id", logId)
+    .eq("is_deleted", false)
+    .select("*")
+    .single();
+  if (!updated.error) return updated.data;
+  if (["42703", "PGRST204"].includes(updated.error.code)) {
+    const legacyPayload = { description: text };
+    return unwrap(
+      client
       .from("production_logs")
-      .update({ description: text })
+      .update(legacyPayload)
       .eq("id", logId)
       .select("*")
       .single(),
-    "Üretim geçmişi güncellenemedi."
+      "Üretim geçmişi güncellenemedi."
+    );
+  }
+  throw getDatabaseError(updated.error, "Üretim geçmişi güncellenemedi.");
+}
+
+export async function softDeleteProductionLog(logId, authorId) {
+  const { client } = await getAuthenticatedClient();
+  const payload = {
+    is_deleted: true,
+    deleted_at: new Date().toISOString(),
+    deleted_by: authorId,
+  };
+  const result = await client
+      .from("production_logs")
+      .update(payload)
+      .eq("id", logId)
+      .select("*")
+      .single();
+  if (!result.error) return result.data;
+  if (["42703", "PGRST204"].includes(result.error.code)) {
+    throw new Error("Soft delete alanları henüz uygulanmamış. Supabase migration SQL dosyasını çalıştırın.");
+  }
+  throw getDatabaseError(result.error, "Üretim geçmişi silinemedi.");
+}
+
+export async function loadMaterials(type, recordId) {
+  const { client } = await getAuthenticatedClient();
+  const table = type === "orders" ? "order_materials" : "sample_materials";
+  const foreignKey = type === "orders" ? "order_id" : "sample_id";
+  return unwrap(
+    client
+      .from(table)
+      .select("*")
+      .eq(foreignKey, recordId)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true }),
+    "Malzeme dökümü yüklenemedi."
   );
+}
+
+export async function saveMaterialRows(type, recordId, rows) {
+  const { client } = await getAuthenticatedClient();
+  const table = type === "orders" ? "order_materials" : "sample_materials";
+  const foreignKey = type === "orders" ? "order_id" : "sample_id";
+  const cleaned = rows.map((row, index) => ({
+    id: row.id,
+    [foreignKey]: recordId,
+    part_name: String(row.part_name ?? "").trim(),
+    material_type: String(row.material_type ?? "").trim(),
+    measure: String(row.measure ?? "").trim(),
+    quantity: Number(row.quantity),
+    sort_order: index + 1,
+  }));
+
+  if (cleaned.some((row) =>
+    !row.part_name || !Number.isInteger(row.quantity) || row.quantity < 1
+  )) {
+    throw new Error("Parça adı ve pozitif tam sayı adet gereklidir.");
+  }
+
+  const existing = await unwrap(
+    client.from(table).select("id").eq(foreignKey, recordId),
+    "Mevcut malzeme satırları okunamadı."
+  );
+  const keepIds = new Set(cleaned.filter((row) => row.id).map((row) => row.id));
+  const removeIds = existing
+    .map((row) => row.id)
+    .filter((id) => !keepIds.has(id));
+
+  if (removeIds.length) {
+    await unwrap(
+      client.from(table).delete().in("id", removeIds),
+      "Malzeme satırları silinemedi."
+    );
+  }
+
+  for (const row of cleaned) {
+    const payload = { ...row };
+    delete payload.id;
+    payload.updated_at = new Date().toISOString();
+    if (row.id) {
+      await unwrap(
+        client
+          .from(table)
+          .update(payload)
+          .eq("id", row.id)
+          .select("*")
+          .single(),
+        "Malzeme satırı güncellenemedi."
+      );
+    } else {
+      await unwrap(
+        client.from(table).insert(payload).select("*").single(),
+        "Malzeme satırı eklenemedi."
+      );
+    }
+  }
+
+  return loadMaterials(type, recordId);
+}
+
+export async function deleteMaterialRow(type, rowId) {
+  const { client } = await getAuthenticatedClient();
+  const table = type === "orders" ? "order_materials" : "sample_materials";
+  await unwrap(
+    client.from(table).delete().eq("id", rowId),
+    "Malzeme satırı silinemedi."
+  );
+}
+
+export async function uploadRecordPhoto(type, recordId, slot, file) {
+  const { client, session } = await getAuthenticatedClient();
+  if (![1, 2, 3].includes(slot)) throw new Error("Fotoğraf alanı geçersiz.");
+  if (!file || !["image/jpeg", "image/webp", "image/png"].includes(file.type)) {
+    throw new Error("Yalnızca JPEG, PNG veya WebP fotoğraf yükleyebilirsiniz.");
+  }
+  if (file.size > 25 * 1024 * 1024) {
+    throw new Error("Fotoğraf dosyası 25 MB'tan büyük olamaz.");
+  }
+
+  const blob = file;
+  const extension = blob.type === "image/png" ? "webp" : "webp";
+  const path = `${session.user.id}/${type}/${recordId}/${slot}-${crypto.randomUUID()}.${extension}`;
+  const upload = await client.storage
+    .from(STORAGE_BUCKET)
+    .upload(path, blob, {
+      cacheControl: "3600",
+      contentType: "image/webp",
+      upsert: false,
+    });
+  if (upload.error) {
+    throw new Error(`Fotoğraf yüklenemedi: ${upload.error.message}`);
+  }
+  return path;
+}
+
+export async function removeRecordPhoto(type, recordId, slot, oldPath) {
+  const { client } = await getAuthenticatedClient();
+  if (oldPath) {
+    const { error } = await client.storage
+      .from(STORAGE_BUCKET)
+      .remove([oldPath]);
+    if (error) throw new Error(`Eski fotoğraf silinemedi: ${error.message}`);
+  }
+  const config = getRecordConfig(type);
+  const column = `photo_${slot}_path`;
+  await unwrap(
+    client
+      .from(config.table)
+      .update({ [column]: null, updated_at: new Date().toISOString() })
+      .eq("id", recordId),
+    "Fotoğraf bilgisi güncellenemedi."
+  );
+}
+
+export async function removeStorageObject(path) {
+  const { client } = await getAuthenticatedClient();
+  if (!path) return;
+  const { error } = await client.storage
+    .from(STORAGE_BUCKET)
+    .remove([path]);
+  if (error) throw new Error(`Eski fotoğraf silinemedi: ${error.message}`);
+}
+
+export async function savePhotoPath(type, recordId, slot, path) {
+  const { client } = await getAuthenticatedClient();
+  const config = getRecordConfig(type);
+  await unwrap(
+    client
+      .from(config.table)
+      .update({
+        [`photo_${slot}_path`]: path,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", recordId)
+      .select("*")
+      .single(),
+    "Fotoğraf kaydı güncellenemedi."
+  );
+}
+
+export async function setMainPhoto(type, recordId, slot) {
+  const { client } = await getAuthenticatedClient();
+  const config = getRecordConfig(type);
+  const record = await unwrap(
+    client
+      .from(config.table)
+      .update({
+        main_photo_slot: slot,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", recordId)
+      .select("*")
+      .single(),
+    "Ana fotoğraf güncellenemedi."
+  );
+  return normalizeProductionStatus(record);
+}
+
+export async function getPhotoUrls(paths) {
+  if (!supabase || !paths?.length) return {};
+  const urls = {};
+  await Promise.all(
+    paths.filter(Boolean).map(async (path) => {
+      const { data, error } = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .createSignedUrl(path, 3600);
+      if (!error && data?.signedUrl) urls[path] = data.signedUrl;
+    })
+  );
+  return urls;
+}
+
+export async function deleteRecord(type, recordId) {
+  const { client } = await getAuthenticatedClient();
+  const config = getRecordConfig(type);
+  const foreignKey = type === "orders" ? "order_id" : "sample_id";
+
+  const record = await unwrap(
+    client.from(config.table).select("*").eq("id", recordId).single(),
+    "Silinecek kayıt okunamadı."
+  );
+
+  const photoPaths = [1, 2, 3]
+    .map((slot) => record[`photo_${slot}_path`])
+    .filter(Boolean);
+
+  await unwrap(
+    client.from("production_logs").delete().eq(foreignKey, recordId),
+    "İlişkili üretim geçmişi silinemedi."
+  );
+
+  const materialsTable =
+    type === "orders" ? "order_materials" : "sample_materials";
+  await unwrap(
+    client.from(materialsTable).delete().eq(foreignKey, recordId),
+    "İlişkili malzeme dökümü silinemedi."
+  );
+
+  await unwrap(
+    client.from(config.table).delete().eq("id", recordId).select("id").single(),
+    "Kayıt kalıcı olarak silinemedi."
+  );
+
+  if (photoPaths.length) {
+    await supabase.storage
+      .from(STORAGE_BUCKET)
+      .remove(photoPaths)
+      .catch(() => null);
+  }
 }

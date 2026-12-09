@@ -5,11 +5,12 @@ import {
   RECORD_TYPES,
   updateRecord,
   updateRecordFlags,
+  deleteRecord,
+  getPhotoUrls,
 } from "../data/records";
 import RecordDetails from "./RecordDetails";
 import RecordForm from "./RecordForm";
 import RecordTable from "./RecordTable";
-import SupabaseConnectionCheck from "./SupabaseConnectionCheck";
 
 const VIEWS = ["orders", "samples", "archive"];
 const VIEW_LABELS = {
@@ -57,7 +58,18 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   const [notice, setNotice] = useState("");
   const [formState, setFormState] = useState(null);
   const [detailState, setDetailState] = useState(null);
+  const [deleteState, setDeleteState] = useState(null);
+  const [photoUrls, setPhotoUrls] = useState({});
+  const [toasts, setToasts] = useState([]);
   const mutationLock = useRef(false);
+
+  function showToast(message, tone = "success") {
+    const id = `${Date.now()}-${Math.random()}`;
+    setToasts((current) => [...current, { id, message, tone }]);
+    window.setTimeout(() => {
+      setToasts((current) => current.filter((toast) => toast.id !== id));
+    }, 3000);
+  }
 
   useEffect(() => {
     let active = true;
@@ -83,6 +95,28 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
       active = false;
     };
   }, [reloadVersion]);
+
+  useEffect(() => {
+    let active = true;
+    const paths = [
+      ...records.orders,
+      ...records.samples,
+    ].flatMap((record) => [1, 2, 3]
+      .map((slot) => record[`photo_${slot}_path`])
+      .filter(Boolean));
+    if (!paths.length) {
+      setPhotoUrls({});
+      return () => {
+        active = false;
+      };
+    }
+    getPhotoUrls(paths).then((urls) => {
+      if (active) setPhotoUrls(urls);
+    });
+    return () => {
+      active = false;
+    };
+  }, [records]);
 
   const activeOrders = records.orders.filter(
     (record) => !record.is_completed && !record.is_archived
@@ -161,11 +195,13 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           : current
       );
       setNotice(successMessage);
+      showToast(successMessage);
       return { ok: true, record: updatedRecord };
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "İşlem tamamlanamadı.";
       setActionError(message);
+      showToast(message, "danger");
       return { ok: false, message };
     } finally {
       mutationLock.current = false;
@@ -209,6 +245,35 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     );
   }
 
+  function handleDeleteRequest(type, record) {
+    setDeleteState({ type, record, stage: 1 });
+  }
+
+  async function handlePermanentDelete() {
+    if (!deleteState || deleteState.stage !== 2) return;
+    const { type, record } = deleteState;
+    setBusy(true);
+    setActionError("");
+    try {
+      await deleteRecord(type, record.id);
+      setRecords((current) => ({
+        ...current,
+        [type]: current[type].filter((item) => item.id !== record.id),
+      }));
+      setDeleteState(null);
+      showToast(`${RECORD_TYPES[type].label} kalıcı olarak silindi.`);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Kayıt kalıcı olarak silinemedi.";
+      setActionError(message);
+      showToast(message, "danger");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function handleViewChange(nextView) {
     setView(nextView);
     setSearch("");
@@ -223,11 +288,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
       <header className="app-header">
         <div className="app-header-inner">
           <div className="brand-lockup">
-            <span aria-hidden="true" className="brand-mark">MD</span>
-            <span>
-              <strong>MOD DISPLAY</strong>
-              <small>SİPARİŞ & ÜRETİM TAKİP</small>
-            </span>
+            <img alt="Mod Display" className="brand-logo" src="/mod-display-logo.svg" />
           </div>
           <div className="header-actions">
             <span className="signed-in-label">Oturum açık</span>
@@ -260,10 +321,6 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           <RecordCount label="Aktif numune" tone="amber" value={activeSamples.length} />
           <RecordCount label="Tamamlanan kayıt" tone="green" value={completedCount} />
         </section>
-
-        <div className="connection-check-wrap">
-          <SupabaseConnectionCheck />
-        </div>
 
         <nav aria-label="Ana menü" className="dashboard-nav">
           {VIEWS.map((item) => (
@@ -379,7 +436,9 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
               onComplete={handleComplete}
               onDetails={(type, record) => setDetailState({ type, record })}
               onEdit={(type, record) => setFormState({ type, record })}
+              onDelete={handleDeleteRequest}
               onRestore={handleRestore}
+              photoUrls={photoUrls}
             />
           )}
         </section>
@@ -389,6 +448,77 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           <span>{session?.user?.id ? "Güvenli oturum" : "Oturum doğrulanıyor"}</span>
         </footer>
       </main>
+
+      <div className="toast-stack" aria-live="polite" aria-atomic="false">
+        {toasts.map((toast) => (
+          <div className={`app-toast app-toast-${toast.tone}`} key={toast.id} role={toast.tone === "danger" ? "alert" : "status"}>
+            {toast.message}
+            <button
+              aria-label="Bildirim kapat"
+              className="btn-close"
+              onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}
+              type="button"
+            />
+          </div>
+        ))}
+      </div>
+
+      {deleteState && (
+        <div
+          className="record-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !busy) setDeleteState(null);
+          }}
+          role="presentation"
+        >
+          <section className="record-modal delete-confirm-modal" role="alertdialog" aria-modal="true">
+            <p className="eyebrow">Kalıcı silme</p>
+            {deleteState.stage === 1 ? (
+              <>
+                <h2 className="h5">Bu kaydı silmek istediğinize emin misiniz?</h2>
+                <p className="text-secondary">
+                  {deleteState.record.customer} · {deleteState.record[RECORD_TYPES[deleteState.type].nameField]}
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className="h5">Bu işlem kalıcıdır.</h2>
+                <p className="text-secondary">
+                  Kayıt ve ilişkili bilgiler silinecektir. Bu işlemi geri alamazsınız. Devam etmek istiyor musunuz?
+                </p>
+              </>
+            )}
+            <div className="record-form-actions">
+              <button
+                className="btn btn-outline-secondary"
+                disabled={busy}
+                onClick={() => setDeleteState(null)}
+                type="button"
+              >
+                İptal
+              </button>
+              {deleteState.stage === 1 ? (
+                <button
+                  className="btn btn-danger"
+                  onClick={() => setDeleteState((current) => ({ ...current, stage: 2 }))}
+                  type="button"
+                >
+                  Devam et
+                </button>
+              ) : (
+                <button
+                  className="btn btn-danger"
+                  disabled={busy}
+                  onClick={handlePermanentDelete}
+                  type="button"
+                >
+                  {busy ? "Siliniyor..." : "Kalıcı olarak sil"}
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
 
       {formState && (
         <RecordForm
@@ -406,6 +536,17 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           record={detailState.record}
           type={detailState.type}
           userId={session?.user?.id}
+          onRecordChange={(updated) => {
+            setRecords((current) => ({
+              ...current,
+              [detailState.type]: current[detailState.type].map((item) =>
+                item.id === updated.id ? updated : item
+              ),
+            }));
+            setDetailState((current) =>
+              current ? { ...current, record: updated } : current
+            );
+          }}
         />
       )}
     </div>
