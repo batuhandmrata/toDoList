@@ -89,10 +89,10 @@ export async function checkSupabaseConnection() {
   const timeoutId = setTimeout(() => controller.abort(), 10000);
 
   try {
-    const response = await fetch(`${projectUrl}/rest/v1/`, {
+    const response = await fetch(`${projectUrl}/auth/v1/health`, {
       headers: {
         apikey: publicKey,
-        Accept: "application/openapi+json",
+        Accept: "application/json",
       },
       signal: controller.signal,
     });
@@ -100,7 +100,7 @@ export async function checkSupabaseConnection() {
     if (response.ok) {
       return {
         ok: true,
-        message: "Supabase bağlantısı başarılı. REST API yanıt verdi.",
+        message: "Supabase bağlantısı başarılı. Auth health endpoint yanıt verdi.",
       };
     }
 
@@ -119,7 +119,7 @@ export async function checkSupabaseConnection() {
 
     return {
       ok: false,
-      message: `Supabase REST API yanıt vermedi (HTTP ${response.status}). Proje URL'sini ve Supabase servis durumunu kontrol edin.${errorDetails}`,
+      message: `Supabase health endpoint yanıt vermedi (HTTP ${response.status}). Proje URL'sini ve Supabase servis durumunu kontrol edin.${errorDetails}`,
     };
   } catch (error) {
     const message =
