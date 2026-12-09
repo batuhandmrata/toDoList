@@ -301,18 +301,8 @@ begin
       with check (auth.uid() is not null);
   end if;
 
-  if not exists (
-    select 1 from pg_policies
-    where schemaname = 'public'
-      and tablename = 'production_logs'
-      and policyname = 'Authenticated delete production logs'
-  ) then
-    create policy "Authenticated delete production logs"
-      on public.production_logs
-      for delete
-      to authenticated
-      using (auth.uid() is not null);
-  end if;
+  drop policy if exists "Authenticated delete production logs"
+    on public.production_logs;
 end $$;
 
 commit;
