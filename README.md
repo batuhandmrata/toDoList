@@ -1,35 +1,91 @@
-# React + Vite
+# Mod Display takip uygulaması
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## Giriş ve Supabase yapılandırması
 
-Currently, two official plugins are available:
+Uygulama çalışan girişini Netlify Function üzerinden doğrular. Frontend'e
+Supabase Secret/service-role key eklenmez. `SUPABASE_ANON_KEY` için Supabase
+Publishable key (`sb_publishable_...`) kullanın.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses SWC (https://vite.dev/guide/rolldown) for Fast Refresh
+| Değişken | Kullanıldığı yer | Açıklama |
+| --- | --- | --- |
+| `SUPABASE_URL` | Netlify Build ve Functions; yerelde `.env` | Supabase proje URL'si |
+| `SUPABASE_ANON_KEY` | Netlify Build ve Functions; yerelde `.env` | Publishable key; tarayıcı bundle'ında görünür olması normaldir |
+| `MODDISPLAY_AUTH_EMAIL` | Yalnızca Netlify Functions; yerelde `.env` | Supabase Auth'taki ortak hesabın dahili e-posta adresi; Vite bunu frontend bundle'ına aktarmaz |
 
-## React Compiler
+### Supabase Dashboard
 
-The React Compiler is not enabled on this template because of its impact on build and development performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Supabase projesinde **Authentication → Providers → Email** altında e-posta/şifre sağlayıcısının etkin olduğunu doğrulayın.
+2. **Authentication → Users → Add user** ile yalnızca bu uygulamanın ortak kullanacağı bir Auth hesabı oluşturun. Çalışanların e-posta adreslerini kullanmayın; uygulamaya ait, çalışanlarla paylaşılmayan bir teknik adres belirleyin ve kullanıcıyı doğrulanmış olarak oluşturun.
+3. Ortak giriş şifresini Supabase Dashboard'da belirleyin. Bu şifreyi kaynak koda, Git'e veya bir Vite değişkenine koymayın.
+4. Hesabın e-posta adresini Netlify'daki `MODDISPLAY_AUTH_EMAIL` değişkenine girin. Uygulama giriş ekranında e-posta istemez; sunucu kullanıcı adı `moddisplay` değerini bu hesaba eşler.
 
-## Expanding the ESLint configuration
+E-posta adresi ayrı bir API yanıtı veya arayüz alanı olarak istemciye gönderilmez.
+Supabase Auth access token'ı kendi standart kullanıcı claim'lerini içerir; bu
+nedenle teknik adres kişisel çalışan adresi olmamalıdır.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) into your project.
+### Netlify
 
-## Supabase client configuration
+Netlify **Project configuration → Environment variables** bölümünde yukarıdaki
+üç değişkeni tanımlayın:
 
-For local development, copy `.env.example` to `.env.local`, set `SUPABASE_URL`
-and `SUPABASE_ANON_KEY`, then run `npm run dev`. Local `.env` files are ignored
-by Git.
+- `SUPABASE_URL` ve `SUPABASE_ANON_KEY`: Build ve Functions kapsamlarında.
+- `MODDISPLAY_AUTH_EMAIL`: yalnızca Functions kapsamlarında.
 
-The Supabase client is created in `src/supabaseClient.js`. Set
-`SUPABASE_ANON_KEY` to the Supabase Publishable key (`sb_publishable_...`), not
-a service-role or secret key. These values are embedded in the browser bundle
-and are therefore public.
+Değişkenleri ekledikten veya güncelledikten sonra yeni deploy başlatın. Function
+`netlify/functions/login.mjs` konumundadır. Hiçbir parola veya Secret/service-role
+key Netlify Build ya da frontend yapılandırmasına eklenmemelidir.
 
-The app's “Bağlantıyı test et” control checks the project's REST API without
-requiring a database table. For local development, set the values in
-`.env.local`, then run `npm run dev`. In Netlify, set both variables in the
-build environment and trigger a new deploy. A successful build alone does not
-confirm a live Supabase connection; use the in-app check after deployment.
-Netlify is configured to use Node.js 22 for the build. No database tables are
-created by this setup.
+### Yerel geliştirme ve test
+
+1. `npm install` çalıştırın.
+2. `.env.example` dosyasını `.env` olarak kopyalayın ve üç değişkeni yerel
+   değerlerle doldurun. `.env` Git tarafından yok sayılır. `SUPABASE_ANON_KEY`
+   alanına yalnızca Publishable key koyun.
+3. `npx netlify-cli dev` çalıştırın. Giriş Function'ı bu komut üzerinden
+   kullanılmalıdır; yalnızca `npm run dev` Vite sunucusu Netlify Function
+   endpoint'ini sağlamaz.
+4. Tarayıcıda Netlify Dev adresini açın. Oturum yokken giriş ekranı görünmeli;
+   doğru ortak bilgilerle giriş yaptıktan sonra uygulama açılmalı; sayfayı
+   yenileyince oturum korunmalı ve **Çıkış Yap** ile oturum kapatılmalıdır.
+
+Function, Netlify tarafından sağlanan istemci IP'sine göre bir Function
+instance'ında 15 dakikada en fazla 5 başarısız denemeye izin verir. Bu geçici
+limit Function instance'ları arasında ortak sayaç değildir; Supabase Auth'ın
+kendi hız sınırlaması da geçerlidir. Daha sıkı, bütün instance'lar arasında
+atomik limit gerekiyorsa dağıtık bir rate-limit store/edge kuralı ayrıca
+yapılandırılmalıdır.
+
+## Veritabanı ve RLS
+
+Bu değişiklik mevcut veritabanı tablolarını veya politikalarını oluşturmaz,
+silmez ya da değiştirmez. Bu çalışma ortamından Supabase Dashboard/veritabanına
+erişim olmadığı için mevcut `orders`, `samples` ve `production_logs`
+tablolarının veya RLS politikalarının durumu doğrulanamamıştır. Dashboard'da
+şu sorguyla politikaları inceleyin:
+
+```sql
+select tablename, policyname, roles, cmd, qual, with_check
+from pg_policies
+where schemaname = 'public'
+  and tablename in ('orders', 'samples', 'production_logs')
+order by tablename, policyname;
+```
+
+Her tablonun RLS durumunu ayrıca kontrol edin:
+
+```sql
+select c.relname as table_name, c.relrowsecurity as rls_enabled
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public'
+  and c.relname in ('orders', 'samples', 'production_logs')
+  and c.relkind = 'r'
+order by c.relname;
+```
+
+Bu tablolardaki erişim için RLS etkin olmalı; `anon`/`public` rolüne izin veren
+politikalar bulunmamalı ve gereken işlemler `authenticated` rolüyle
+sınırlandırılmalıdır. Bu projedeki mevcut arayüz örnek alışveriş listesi
+kullanıyor; sipariş, numune veya üretim kayıtlarını yöneten ekranlar bu
+değişikliğin kapsamında değildi. Oturum kapısı mevcut uygulama içeriğinin
+tamamını korur; veritabanı güvenliği ayrıca RLS politikalarına bağlıdır.

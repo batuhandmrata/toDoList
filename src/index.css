@@ -29,3 +29,30 @@
     text-decoration: line-through;
     color: #999;
 }
+
+.login-page {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 1.5rem;
+    background: #f3f5f8;
+}
+
+.login-card {
+    width: min(100%, 440px);
+    border: 0;
+    border-radius: 1rem;
+}
+
+.login-brand {
+    color: #153b66;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+}
+
+.login-subtitle {
+    margin: 0.35rem 0 2rem;
+    color: #64748b;
+    font-size: 0.9rem;
+}

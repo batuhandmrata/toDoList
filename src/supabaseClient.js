@@ -49,7 +49,12 @@ export const supabaseConfigError = getConfigError();
 
 export const supabase = supabaseConfigError
   ? null
-  : createClient(projectUrl, publicKey);
+  : createClient(projectUrl, publicKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+      },
+    });
 
 function getSafeErrorMessage(responseText) {
   let message = responseText;
