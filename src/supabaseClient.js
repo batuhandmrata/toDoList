@@ -51,6 +51,35 @@ export const supabase = supabaseConfigError
   ? null
   : createClient(projectUrl, publicKey);
 
+function getSafeErrorMessage(responseText) {
+  let message = responseText;
+
+  try {
+    const body = JSON.parse(responseText);
+    const serverMessage = [
+      body.message,
+      body.error_description,
+      body.error,
+    ].find((value) => typeof value === "string" && value.trim());
+
+    if (serverMessage) {
+      message = serverMessage;
+    }
+  } catch {
+    message = responseText.replace(/<[^>]*>/g, " ");
+  }
+
+  return message
+    .replaceAll(publicKey, "[gizli değer]")
+    .replace(/\bsb_(?:publishable|secret)_[A-Za-z0-9_-]+/gi, "[gizli anahtar]")
+    .replace(/\beyJ[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){1,2}\b/g, "[gizli token]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [gizli]")
+    .replace(/\b[A-Za-z0-9_-]{40,}\b/g, "[gizli token]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 240);
+}
+
 export async function checkSupabaseConnection() {
   if (supabaseConfigError) {
     return { ok: false, message: supabaseConfigError };
@@ -63,7 +92,6 @@ export async function checkSupabaseConnection() {
     const response = await fetch(`${projectUrl}/rest/v1/`, {
       headers: {
         apikey: publicKey,
-        Authorization: `Bearer ${publicKey}`,
         Accept: "application/openapi+json",
       },
       signal: controller.signal,
@@ -76,16 +104,22 @@ export async function checkSupabaseConnection() {
       };
     }
 
+    const responseText = await response.text();
+    const safeErrorMessage = getSafeErrorMessage(responseText);
+    const errorDetails = safeErrorMessage
+      ? ` Sunucu mesajı: ${safeErrorMessage}`
+      : "";
+
     if (response.status === 401 || response.status === 403) {
       return {
         ok: false,
-        message: `Supabase isteği reddetti (HTTP ${response.status}). URL ile Publishable key'in aynı projeye ait olduğunu kontrol edin.`,
+        message: `Supabase isteği reddetti (HTTP ${response.status}). URL ile Publishable key'in aynı projeye ait olduğunu kontrol edin.${errorDetails}`,
       };
     }
 
     return {
       ok: false,
-      message: `Supabase REST API yanıt vermedi (HTTP ${response.status}). Proje URL'sini ve Supabase servis durumunu kontrol edin.`,
+      message: `Supabase REST API yanıt vermedi (HTTP ${response.status}). Proje URL'sini ve Supabase servis durumunu kontrol edin.${errorDetails}`,
     };
   } catch (error) {
     const message =
