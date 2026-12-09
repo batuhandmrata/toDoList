@@ -55,13 +55,24 @@ kendi hız sınırlaması da geçerlidir. Daha sıkı, bütün instance'lar aras
 atomik limit gerekiyorsa dağıtık bir rate-limit store/edge kuralı ayrıca
 yapılandırılmalıdır.
 
-## Veritabanı ve RLS
+## Sipariş, numune ve üretim geçmişi
 
-Bu değişiklik mevcut veritabanı tablolarını veya politikalarını oluşturmaz,
-silmez ya da değiştirmez. Bu çalışma ortamından Supabase Dashboard/veritabanına
-erişim olmadığı için mevcut `orders`, `samples` ve `production_logs`
-tablolarının veya RLS politikalarının durumu doğrulanamamıştır. Dashboard'da
-şu sorguyla politikaları inceleyin:
+Uygulama mevcut `public.orders`, `public.samples` ve
+`public.production_logs` tablolarını kullanır. Şema oluşturmaz, tabloyu
+silmez/yeniden adlandırmaz ve gerçek zamanlı abonelik açmaz. Sipariş ve numune
+kayıtları ortak form/liste bileşenleriyle yönetilir; üretim geçmişi kayıt
+detayında eklenir, görüntülenir ve düzenlenir. Arayüzde kalıcı silme işlemi
+yoktur.
+
+`status`, `is_completed` ve `is_archived` birbirinden bağımsızdır. Tamamlama
+yalnızca `is_completed`, arşivleme yalnızca `is_archived` alanını günceller.
+Sipariş ve numune sorguları giriş yapmış Supabase istemcisiyle çalışır; veritabanı
+izinleri ve satır düzeyi erişim Supabase RLS tarafından uygulanır.
+
+Bu ortamda oturum açmış kullanıcıyla yapılan `limit=0` kontrolleri beklenen
+kolonların üçünü de doğruladı; kayıt satırları okunmadı. RLS politika
+tanımlarının kendisi uygulama kodundan incelenemez. Dashboard'da şu sorguyla
+politikaları ayrıca inceleyin:
 
 ```sql
 select tablename, policyname, roles, cmd, qual, with_check
@@ -83,9 +94,13 @@ where n.nspname = 'public'
 order by c.relname;
 ```
 
-Bu tablolardaki erişim için RLS etkin olmalı; `anon`/`public` rolüne izin veren
-politikalar bulunmamalı ve gereken işlemler `authenticated` rolüyle
-sınırlandırılmalıdır. Bu projedeki mevcut arayüz örnek alışveriş listesi
-kullanıyor; sipariş, numune veya üretim kayıtlarını yöneten ekranlar bu
-değişikliğin kapsamında değildi. Oturum kapısı mevcut uygulama içeriğinin
-tamamını korur; veritabanı güvenliği ayrıca RLS politikalarına bağlıdır.
+Her tabloda RLS etkin olmalı; `anon`/`public` rolüne izin veren politikalar
+bulunmamalı ve gereken işlemler `authenticated` rolüyle sınırlandırılmalıdır.
+Policy sorgusu ve gerçek kayıt yazma testi deploy sonrası Supabase Dashboard'da
+ayrıca doğrulanmalıdır. `production_logs` eklerken sipariş için yalnızca
+`order_id`, numune için yalnızca `sample_id` gönderilir; `author_id` oturumdaki
+Supabase kullanıcı kimliğidir.
+
+Yerel geliştirme için `.env` dosyasını oluşturup `npx netlify-cli dev` ile
+çalıştırın. Giriş ve veritabanı işlemleri Netlify Function ve Supabase oturumu
+gerektirdiğinden yalnızca `npm run dev` yeterli değildir.
