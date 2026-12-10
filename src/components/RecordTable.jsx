@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { RECORD_TYPES } from "../data/records";
 import { formatDate, getDueInfo } from "../utils/dates";
 
@@ -115,6 +116,8 @@ export default function RecordTable({
   onDelete,
   photoUrls,
 }) {
+  const [preview, setPreview] = useState(null);
+
   if (items.length === 0) {
     return (
       <div className="empty-state">
@@ -151,7 +154,18 @@ export default function RecordTable({
                     const path = slot ? record[`photo_${slot}_path`] : null;
                     const url = path ? photoUrls?.[path] : null;
                     return url ? (
-                      <img className="record-list-photo" alt="" src={url} />
+                      <button
+                        className="record-photo-button"
+                        onClick={() => setPreview({
+                          url,
+                          title: record[RECORD_TYPES[type].nameField],
+                          customer: record.customer,
+                        })}
+                        type="button"
+                        aria-label={`${record.customer} - ${record[RECORD_TYPES[type].nameField]} fotoğrafını büyüt`}
+                      >
+                        <img className="record-list-photo" alt="" src={url} />
+                      </button>
                     ) : (
                       <div className="record-list-photo record-list-photo-empty" aria-label="Fotoğraf yok">—</div>
                     );
@@ -202,7 +216,18 @@ export default function RecordTable({
                 const path = slot ? record[`photo_${slot}_path`] : null;
                 const url = path ? photoUrls?.[path] : null;
                 return url ? (
-                  <img className="record-card-photo" alt="" src={url} />
+                  <button
+                    className="record-photo-button"
+                    onClick={() => setPreview({
+                      url,
+                      title: record[RECORD_TYPES[type].nameField],
+                      customer: record.customer,
+                    })}
+                    type="button"
+                    aria-label={`${record.customer} - ${record[RECORD_TYPES[type].nameField]} fotoğrafını büyüt`}
+                  >
+                    <img className="record-card-photo" alt="" src={url} />
+                  </button>
                 ) : (
                   <div className="record-card-photo record-card-photo-empty" aria-label="Fotoğraf yok">—</div>
                 );
@@ -235,6 +260,29 @@ export default function RecordTable({
           </article>
         ))}
       </div>
+      {preview && (
+        <div
+          className="lightbox-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPreview(null);
+          }}
+          role="presentation"
+        >
+          <section className="lightbox record-photo-lightbox" role="dialog" aria-modal="true">
+            <button
+              aria-label="Büyük fotoğrafı kapat"
+              className="btn-close"
+              onClick={() => setPreview(null)}
+              type="button"
+            />
+            <div className="record-photo-lightbox-title">
+              <strong>{preview.title}</strong>
+              <span>{preview.customer}</span>
+            </div>
+            <img alt={`${preview.customer} - ${preview.title}`} src={preview.url} />
+          </section>
+        </div>
+      )}
     </div>
   );
 }

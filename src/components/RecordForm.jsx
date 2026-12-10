@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { PRODUCTION_STATUSES, RECORD_TYPES } from "../data/records";
+import { loadMaterials, PRODUCTION_STATUSES, RECORD_TYPES } from "../data/records";
 import { getTodayInIstanbul } from "../utils/dates";
+import { compressImage } from "../utils/image";
 
 function getInitialValues(type, record) {
   const { nameField } = RECORD_TYPES[type];
@@ -21,7 +22,7 @@ function getInitialValues(type, record) {
   };
 }
 
-export default function RecordForm({ type, record, onClose, onSave }) {
+export default function RecordForm({ type, record, reprocess, onClose, onSave }) {
   const config = RECORD_TYPES[type];
   const [values, setValues] = useState(() => getInitialValues(type, record));
   const [saving, setSaving] = useState(false);
@@ -29,7 +30,24 @@ export default function RecordForm({ type, record, onClose, onSave }) {
   const [initialValues] = useState(() =>
     JSON.stringify(getInitialValues(type, record))
   );
+  const [materials, setMaterials] = useState([]);
+  const [photoFiles, setPhotoFiles] = useState([null, null, null]);
+  const [photoPreviews, setPhotoPreviews] = useState([null, null, null]);
+  const [mainPhotoSlot, setMainPhotoSlot] = useState(record?.main_photo_slot || 1);
   const dirty = JSON.stringify(values) !== initialValues;
+
+  useEffect(() => {
+    if (!record?.id) return;
+    let active = true;
+    loadMaterials(type, record.id)
+      .then((rows) => {
+        if (active) setMaterials(rows);
+      })
+      .catch(() => {
+        if (active) setMaterials([]);
+      });
+    return () => { active = false; };
+  }, [record, type]);
 
   useEffect(() => {
     function handleBeforeUnload(event) {
@@ -45,6 +63,40 @@ export default function RecordForm({ type, record, onClose, onSave }) {
   function updateField(event) {
     const { name, value } = event.target;
     setValues((current) => ({ ...current, [name]: value }));
+  }
+
+  async function handlePhotoSelect(slot, event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setError("");
+    try {
+      const optimized = await compressImage(file);
+      const preview = URL.createObjectURL(optimized);
+      setPhotoFiles((current) => current.map((item, index) => index === slot - 1 ? optimized : item));
+      setPhotoPreviews((current) => current.map((item, index) => index === slot - 1 ? preview : item));
+      if (photoFiles.every((item) => !item)) setMainPhotoSlot(slot);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Fotoğraf işlenemedi.");
+    }
+  }
+
+  function removePhoto(slot) {
+    setPhotoFiles((current) => current.map((item, index) => index === slot - 1 ? null : item));
+    setPhotoPreviews((current) => current.map((item, index) => index === slot - 1 ? null : item));
+  }
+
+  function addMaterialRow() {
+    setMaterials((current) => [
+      ...current,
+      { id: null, part_name: "", material_type: "", measure: "", quantity: 1 },
+    ]);
+  }
+
+  function updateMaterialRow(index, field, value) {
+    setMaterials((current) =>
+      current.map((row, rowIndex) => rowIndex === index ? { ...row, [field]: value } : row)
+    );
   }
 
   async function handleSubmit(event) {
@@ -68,9 +120,23 @@ export default function RecordForm({ type, record, onClose, onSave }) {
       package_size: values.package_size,
       pallet_info: values.pallet_info,
     };
+    if (reprocess) {
+      payload.status = "Bekliyor";
+      payload.source_order_id = type === "orders" ? record.source_order_id : null;
+      payload.source_sample_id = type === "samples" ? record.source_sample_id : null;
+      payload.is_completed = false;
+      payload.is_archived = false;
+      payload.photo_1_path = record.photo_1_path;
+      payload.photo_2_path = record.photo_2_path;
+      payload.photo_3_path = record.photo_3_path;
+      payload.main_photo_slot = record.main_photo_slot;
+    }
     if (type === "orders") {
       payload.order_date = values.order_date;
     }
+    payload._materials = materials;
+    payload._photos = photoFiles;
+    payload.main_photo_slot = mainPhotoSlot;
 
     setSaving(true);
     const result = await onSave(type, record?.id, payload);
@@ -113,6 +179,90 @@ export default function RecordForm({ type, record, onClose, onSave }) {
             type="button"
           />
         </div>
+
+        <fieldset className="record-form-section">
+          <legend>Malzeme ihtiyaç tablosu</legend>
+          {materials.map((row, index) => (
+            <div className="record-material-row" key={row.id || `new-${index}`}>
+              <input
+                aria-label="Parça adı"
+                className="form-control"
+                onChange={(event) => updateMaterialRow(index, "part_name", event.target.value)}
+                placeholder="Parça adı"
+                value={row.part_name}
+              />
+              <input
+                aria-label="Malzeme türü"
+                className="form-control"
+                onChange={(event) => updateMaterialRow(index, "material_type", event.target.value)}
+                placeholder="Malzeme türü"
+                value={row.material_type || ""}
+              />
+              <input
+                aria-label="Ölçü"
+                className="form-control"
+                onChange={(event) => updateMaterialRow(index, "measure", event.target.value)}
+                placeholder="Ölçü"
+                value={row.measure || ""}
+              />
+              <input
+                aria-label="Miktar"
+                className="form-control"
+                min="1"
+                onChange={(event) => updateMaterialRow(index, "quantity", event.target.value)}
+                type="number"
+                value={row.quantity}
+              />
+              <button
+                aria-label="Malzeme satırını kaldır"
+                className="btn btn-outline-danger"
+                onClick={() => setMaterials((current) => current.filter((_, rowIndex) => rowIndex !== index))}
+                type="button"
+              >
+                Sil
+              </button>
+            </div>
+          ))}
+          <button className="btn btn-sm btn-outline-secondary" onClick={addMaterialRow} type="button">
+            + Malzeme satırı ekle
+          </button>
+        </fieldset>
+
+        <fieldset className="record-form-section">
+          <legend>Ürün fotoğrafları (en fazla 3)</legend>
+          <div className="record-form-photo-grid">
+            {[1, 2, 3].map((slot) => (
+              <div className="record-form-photo-slot" key={slot}>
+                {photoPreviews[slot - 1] ? (
+                  <img alt={`Fotoğraf ${slot} önizleme`} src={photoPreviews[slot - 1]} />
+                ) : (
+                  <label className="record-form-photo-empty">
+                    <span>Fotoğraf {slot} seç</span>
+                    <input
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(event) => handlePhotoSelect(slot, event)}
+                      type="file"
+                    />
+                  </label>
+                )}
+                {photoPreviews[slot - 1] && (
+                  <div className="record-form-photo-actions">
+                    <button
+                      className={`btn btn-sm ${mainPhotoSlot === slot ? "btn-primary" : "btn-outline-primary"}`}
+                      onClick={() => setMainPhotoSlot(slot)}
+                      type="button"
+                    >
+                      {mainPhotoSlot === slot ? "Ana fotoğraf" : "Ana yap"}
+                    </button>
+                    <button className="btn btn-sm btn-outline-danger" onClick={() => removePhoto(slot)} type="button">
+                      Kaldır
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </fieldset>
 
         {error && (
           <div className="alert alert-danger" role="alert">
@@ -194,25 +344,6 @@ export default function RecordForm({ type, record, onClose, onSave }) {
                 type="date"
                 value={values.due_date}
               />
-            </label>
-
-            <label className="form-field">
-              <span>Üretim durumu</span>
-              <select
-                className="form-select"
-                name="status"
-                onChange={updateField}
-                value={values.status}
-              >
-                {!PRODUCTION_STATUSES.includes(values.status) && (
-                  <option value={values.status}>{values.status}</option>
-                )}
-                {PRODUCTION_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
             </label>
 
             <label className="form-field">

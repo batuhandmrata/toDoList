@@ -280,6 +280,47 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     setCustomerFilter("");
   }
 
+  function handleReprocess(type, sourceRecord) {
+    const config = RECORD_TYPES[type];
+    const customer = String(sourceRecord.customer ?? "").trim();
+    const originalName = String(sourceRecord[config.nameField] ?? "").trim();
+    const baseName = originalName.replace(/\s*\(\d+\)\s*$/, "").trim();
+    const allRecords = [...records[type]];
+    let highest = 1;
+    for (const item of allRecords) {
+      if (String(item.customer ?? "").trim() !== customer) continue;
+      const itemName = String(item[config.nameField] ?? "").trim();
+      if (itemName === baseName) {
+        highest = Math.max(highest, 1);
+        continue;
+      }
+      const match = itemName.match(/^(.+?)\s*\((\d+)\)$/);
+      if (match && match[1].trim() === baseName) {
+        highest = Math.max(highest, Number(match[2]));
+      }
+    }
+
+    const copiedRecord = {
+      ...sourceRecord,
+      id: undefined,
+      [config.nameField]: highest === 1
+        ? `${baseName} (2)`
+        : `${baseName} (${highest + 1})`,
+      is_completed: false,
+      is_archived: false,
+      completed_at: null,
+      status: "Bekliyor",
+      source_order_id: type === "orders" ? sourceRecord.id : null,
+      source_sample_id: type === "samples" ? sourceRecord.id : null,
+      photo_1_path: sourceRecord.photo_1_path,
+      photo_2_path: sourceRecord.photo_2_path,
+      photo_3_path: sourceRecord.photo_3_path,
+      main_photo_slot: sourceRecord.main_photo_slot,
+    };
+    setDetailState(null);
+    setFormState({ type, record: copiedRecord, reprocess: true });
+  }
+
   const activeTitle =
     view === "archive" ? "Arşiv kayıtları" : RECORD_TYPES[view].pluralLabel;
 
@@ -288,7 +329,10 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
       <header className="app-header">
         <div className="app-header-inner">
           <div className="brand-lockup">
-            <img alt="Mod Display" className="brand-logo" src="/mod-display-logo.svg" />
+            <span className="navbar-brand-mark" aria-label="Mod Display Fabrika">
+              <strong>MOD</strong><b>DISPLAY</b>
+              <small>FABRİKA</small>
+            </span>
           </div>
           <div className="header-actions">
             <span className="signed-in-label">Oturum açık</span>
@@ -526,6 +570,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           onClose={() => setFormState(null)}
           onSave={handleSave}
           record={formState.record}
+          reprocess={formState.reprocess}
           type={formState.type}
         />
       )}
@@ -547,6 +592,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
               current ? { ...current, record: updated } : current
             );
           }}
+          onReprocess={handleReprocess}
         />
       )}
     </div>

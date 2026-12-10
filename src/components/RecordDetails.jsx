@@ -17,11 +17,10 @@ import PhotoManager from "./PhotoManager";
 const TABS = [
   ["info", "Sipariş Bilgileri"],
   ["materials", "Malzeme Dökümü"],
-  ["production", "Üretim"],
-  ["history", "Üretim Geçmişi"],
+  ["production", "Üretim Takibi"],
 ];
 
-export default function RecordDetails({ type, record, userId, onClose, onRecordChange }) {
+export default function RecordDetails({ type, record, userId, onClose, onRecordChange, onReprocess }) {
   const config = RECORD_TYPES[type];
   const [activeTab, setActiveTab] = useState("info");
   const [currentRecord, setCurrentRecord] = useState(record);
@@ -293,6 +292,15 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
             </h2>
           </div>
           <div className="detail-header-actions">
+            {currentRecord.is_archived && (
+              <button
+                className="btn btn-sm btn-primary"
+                onClick={() => onReprocess?.(type, currentRecord)}
+                type="button"
+              >
+                Tekrar İşleme Al
+              </button>
+            )}
             <button className="btn btn-sm btn-outline-secondary" onClick={printRecord} type="button">
               PDF / Yazdır
             </button>
@@ -499,6 +507,98 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                 </button>
               </div>
             </form>
+            <div className="production-history-inline">
+              <div className="section-heading">
+                <div>
+                  <p className="eyebrow">Yapılan işlemler</p>
+                  <h3 className="h5 mb-0">Üretim Geçmişi</h3>
+                </div>
+              </div>
+              <form className="production-log-form" onSubmit={handleAddLog}>
+                <label className="visually-hidden" htmlFor="new-production-log-inline">Üretim notu</label>
+                <textarea
+                  className="form-control"
+                  disabled={busy}
+                  id="new-production-log-inline"
+                  maxLength={5000}
+                  onChange={(event) => setNewDescription(event.target.value)}
+                  placeholder="Üretim sürecindeki gelişmeyi yaz..."
+                  required
+                  rows="2"
+                  value={newDescription}
+                />
+                <button className="btn btn-primary" disabled={busy} type="submit">
+                  {busy ? "Kaydediliyor..." : "Not ekle"}
+                </button>
+              </form>
+              {loadingLogs ? (
+                <div className="inline-loading" role="status">Üretim geçmişi yükleniyor...</div>
+              ) : logs.length === 0 ? (
+                <p className="history-empty">Henüz üretim geçmişi kaydı yok.</p>
+              ) : (
+                <ol className="production-log-list">
+                  {logs.map((log) => (
+                    <li className="production-log-item" key={log.id}>
+                      <div className="production-log-meta">
+                        <time dateTime={log.created_at}>{formatTimestamp(log.created_at)}</time>
+                        <div className="production-log-actions">
+                          <button
+                            className="btn btn-sm btn-link"
+                            disabled={busy}
+                            onClick={() => {
+                              setEditingId(log.id);
+                              setEditingDescription(log.description);
+                            }}
+                            type="button"
+                          >
+                            Düzenle
+                          </button>
+                          <button
+                            className="btn btn-sm btn-link text-danger"
+                            disabled={busy}
+                            onClick={() => handleSoftDeleteLog(log.id)}
+                            type="button"
+                          >
+                            Sil
+                          </button>
+                        </div>
+                      </div>
+                      {editingId === log.id ? (
+                        <form onSubmit={(event) => handleUpdateLog(event, log.id)}>
+                          <textarea
+                            className="form-control mb-2"
+                            disabled={busy}
+                            maxLength={5000}
+                            onChange={(event) => setEditingDescription(event.target.value)}
+                            required
+                            rows="3"
+                            value={editingDescription}
+                          />
+                          <div className="d-flex gap-2">
+                            <button className="btn btn-sm btn-primary" disabled={busy} type="submit">Kaydet</button>
+                            <button
+                              className="btn btn-sm btn-outline-secondary"
+                              disabled={busy}
+                              onClick={() => setEditingId(null)}
+                              type="button"
+                            >
+                              Vazgeç
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <p className="mb-0 production-log-description">{log.description}</p>
+                      )}
+                      {log.edited_at && (
+                        <small className="text-secondary d-block mt-1">
+                          Düzenlendi: {formatTimestamp(log.edited_at)}
+                        </small>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
           </section>
         )}
 

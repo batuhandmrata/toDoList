@@ -42,7 +42,7 @@ export function formatTimestamp(timestamp) {
 }
 
 export function getDueInfo(record, today = getTodayInIstanbul()) {
-  if (record.is_completed || !record.due_date) {
+  if (record.is_completed || record.is_archived || !record.due_date) {
     return null;
   }
 
@@ -60,7 +60,7 @@ export function getDueInfo(record, today = getTodayInIstanbul()) {
     };
   }
   if (daysRemaining === 0) {
-    return { label: "Bugün", tone: "warning" };
+    return { label: "Bugün termin", tone: "warning" };
   }
   if (daysRemaining === 1) {
     return { label: "Yarın", tone: "warning" };

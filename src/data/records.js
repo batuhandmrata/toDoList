@@ -20,16 +20,15 @@ export const RECORD_TYPES = {
 export const PRODUCTION_STATUSES = [
   "Bekliyor",
   "Üretimde",
-  "Boyanıyor",
-  "Paketlemede",
+  "Boyada",
   "Sevke Hazır",
   "Sevk Edildi",
   "Üretim Tamamlandı",
 ];
 
-const LEGACY_PRODUCTION_STATUSES = ["Boyada", "Tamamlandı"];
 const STATUS_ALIASES = {
-  Boyada: "Boyanıyor",
+  Boyanıyor: "Boyada",
+  Paketlemede: "Üretimde",
   Tamamlandı: "Üretim Tamamlandı",
 };
 
@@ -188,6 +187,18 @@ function createRecordPayload(type, values) {
   if (type === "orders") {
     payload.order_date = values.order_date || null;
   }
+  if (values.source_order_id) payload.source_order_id = values.source_order_id;
+  if (values.source_sample_id) payload.source_sample_id = values.source_sample_id;
+  if (Object.prototype.hasOwnProperty.call(values, "photo_1_path")) {
+    payload.photo_1_path = values.photo_1_path || null;
+  }
+  if (Object.prototype.hasOwnProperty.call(values, "photo_2_path")) {
+    payload.photo_2_path = values.photo_2_path || null;
+  }
+  if (Object.prototype.hasOwnProperty.call(values, "photo_3_path")) {
+    payload.photo_3_path = values.photo_3_path || null;
+  }
+  if (values.main_photo_slot) payload.main_photo_slot = values.main_photo_slot;
   return payload;
 }
 
@@ -220,7 +231,88 @@ export async function createRecord(type, values) {
   if (recordResult.error) {
     throw getDatabaseError(recordResult.error, `${config.label} kaydedilemedi.`);
   }
-  const record = recordResult.data;
+  let record = recordResult.data;
+
+  if (values.source_order_id || values.source_sample_id) {
+    const photoUpdates = {};
+    let copyFailed = false;
+    for (let slot = 1; slot <= 3; slot += 1) {
+      const oldPath = values[`photo_${slot}_path`];
+      if (!oldPath) continue;
+      try {
+        const signed = await client.storage
+          .from(STORAGE_BUCKET)
+          .createSignedUrl(oldPath, 3600);
+        if (signed.error || !signed.data?.signedUrl) {
+          copyFailed = true;
+          continue;
+        }
+        const response = await fetch(signed.data.signedUrl);
+        if (!response.ok) {
+          copyFailed = true;
+          continue;
+        }
+        const blob = await response.blob();
+        const newPath = `${record.created_by ?? "record"}/${type}/${record.id}/${slot}-${crypto.randomUUID()}.webp`;
+        const uploaded = await client.storage
+          .from(STORAGE_BUCKET)
+          .upload(newPath, blob, {
+            cacheControl: "3600",
+            contentType: blob.type || "image/webp",
+            upsert: false,
+          });
+        if (!uploaded.error) photoUpdates[`photo_${slot}_path`] = newPath;
+        else copyFailed = true;
+      } catch {
+        copyFailed = true;
+      }
+    }
+    if (copyFailed) {
+      await client.from(config.table).delete().eq("id", record.id);
+      throw new Error("Eski fotoğraf yeni siparişe güvenli şekilde kopyalanamadı.");
+    }
+    if (Object.keys(photoUpdates).length) {
+      const copied = await client
+        .from(config.table)
+        .update({ ...photoUpdates, updated_at: new Date().toISOString() })
+        .eq("id", record.id)
+        .select("*")
+        .single();
+      if (!copied.error) record = copied.data;
+    }
+  }
+
+  try {
+    if (Array.isArray(values._materials) && values._materials.length) {
+      await saveMaterialRows(type, record.id, values._materials);
+    }
+    if (Array.isArray(values._photos)) {
+      const photoUpdates = {};
+      for (let slot = 1; slot <= 3; slot += 1) {
+        const file = values._photos[slot - 1];
+        if (!file) continue;
+        const path = await uploadRecordPhoto(type, record.id, slot, file);
+        photoUpdates[`photo_${slot}_path`] = path;
+      }
+      if (Object.keys(photoUpdates).length) {
+        photoUpdates.main_photo_slot =
+          values.main_photo_slot && photoUpdates[`photo_${values.main_photo_slot}_path`]
+            ? values.main_photo_slot
+            : Object.keys(photoUpdates)[0]?.replace("photo_", "").replace("_path", "") * 1 || null;
+        const photoResult = await client
+          .from(config.table)
+          .update({ ...photoUpdates, updated_at: new Date().toISOString() })
+          .eq("id", record.id)
+          .select("*")
+          .single();
+        if (photoResult.error) throw getDatabaseError(photoResult.error, "Fotoğraf bilgileri kaydedilemedi.");
+        record = photoResult.data;
+      }
+    }
+  } catch (error) {
+    await client.from(config.table).delete().eq("id", record.id);
+    throw error;
+  }
   return normalizeProductionStatus(record);
 }
 
@@ -251,7 +343,35 @@ export async function updateRecord(type, id, values) {
   if (recordResult.error) {
     throw getDatabaseError(recordResult.error, `${config.label} güncellenemedi.`);
   }
-  const record = recordResult.data;
+  let record = recordResult.data;
+  if (Array.isArray(values._materials)) {
+    await saveMaterialRows(type, id, values._materials);
+  }
+  if (Array.isArray(values._photos)) {
+    const photoUpdates = {};
+    for (let slot = 1; slot <= 3; slot += 1) {
+      const file = values._photos[slot - 1];
+      if (!file) continue;
+      const oldPath = record[`photo_${slot}_path`];
+      const path = await uploadRecordPhoto(type, id, slot, file);
+      photoUpdates[`photo_${slot}_path`] = path;
+      if (oldPath) await removeStorageObject(oldPath).catch(() => null);
+    }
+    if (Object.keys(photoUpdates).length) {
+      photoUpdates.main_photo_slot =
+        values.main_photo_slot && photoUpdates[`photo_${values.main_photo_slot}_path`]
+          ? values.main_photo_slot
+          : record.main_photo_slot;
+      const photoResult = await client
+        .from(config.table)
+        .update({ ...photoUpdates, updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .select("*")
+        .single();
+      if (photoResult.error) throw getDatabaseError(photoResult.error, "Fotoğraf bilgileri güncellenemedi.");
+      record = photoResult.data;
+    }
+  }
   return normalizeProductionStatus(record);
 }
 
