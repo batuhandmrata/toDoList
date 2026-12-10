@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { loadMaterials, PRODUCTION_STATUSES, RECORD_TYPES } from "../data/records";
+import {
+  getPhotoUrls,
+  loadMaterials,
+  PRODUCTION_STATUSES,
+  RECORD_TYPES,
+} from "../data/records";
 import { getTodayInIstanbul } from "../utils/dates";
 import { compressImage } from "../utils/image";
 
@@ -33,21 +38,45 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
   const [materials, setMaterials] = useState([]);
   const [photoFiles, setPhotoFiles] = useState([null, null, null]);
   const [photoPreviews, setPhotoPreviews] = useState([null, null, null]);
+  const [retainedPhotoPaths, setRetainedPhotoPaths] = useState(
+    reprocess
+      ? [1, 2, 3].map((slot) => record?.[`photo_${slot}_path`] || null)
+      : [null, null, null]
+  );
   const [mainPhotoSlot, setMainPhotoSlot] = useState(record?.main_photo_slot || 1);
   const dirty = JSON.stringify(values) !== initialValues;
 
   useEffect(() => {
-    if (!record?.id) return;
+    const sourceId =
+      reprocess
+        ? (type === "orders" ? record?.source_order_id : record?.source_sample_id)
+        : record?.id;
+    if (!sourceId) return;
     let active = true;
-    loadMaterials(type, record.id)
+    loadMaterials(type, sourceId)
       .then((rows) => {
         if (active) setMaterials(rows);
       })
       .catch(() => {
         if (active) setMaterials([]);
       });
+
+    if (reprocess) {
+      const paths = [1, 2, 3]
+        .map((slot) => record[`photo_${slot}_path`])
+        .filter(Boolean);
+      if (paths.length) {
+        getPhotoUrls(paths).then((urls) => {
+          if (!active) return;
+          setPhotoPreviews([1, 2, 3].map((slot) => {
+            const path = record[`photo_${slot}_path`];
+            return path ? urls[path] || null : null;
+          }));
+        });
+      }
+    }
     return () => { active = false; };
-  }, [record, type]);
+  }, [record, reprocess, type]);
 
   useEffect(() => {
     function handleBeforeUnload(event) {
@@ -75,6 +104,7 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
       const preview = URL.createObjectURL(optimized);
       setPhotoFiles((current) => current.map((item, index) => index === slot - 1 ? optimized : item));
       setPhotoPreviews((current) => current.map((item, index) => index === slot - 1 ? preview : item));
+      setRetainedPhotoPaths((current) => current.map((item, index) => index === slot - 1 ? null : item));
       if (photoFiles.every((item) => !item)) setMainPhotoSlot(slot);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Fotoğraf işlenemedi.");
@@ -84,6 +114,7 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
   function removePhoto(slot) {
     setPhotoFiles((current) => current.map((item, index) => index === slot - 1 ? null : item));
     setPhotoPreviews((current) => current.map((item, index) => index === slot - 1 ? null : item));
+    setRetainedPhotoPaths((current) => current.map((item, index) => index === slot - 1 ? null : item));
   }
 
   function addMaterialRow() {
@@ -126,9 +157,9 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
       payload.source_sample_id = type === "samples" ? record.source_sample_id : null;
       payload.is_completed = false;
       payload.is_archived = false;
-      payload.photo_1_path = record.photo_1_path;
-      payload.photo_2_path = record.photo_2_path;
-      payload.photo_3_path = record.photo_3_path;
+      payload.photo_1_path = retainedPhotoPaths[0];
+      payload.photo_2_path = retainedPhotoPaths[1];
+      payload.photo_3_path = retainedPhotoPaths[2];
       payload.main_photo_slot = record.main_photo_slot;
     }
     if (type === "orders") {
@@ -168,7 +199,11 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
           <div>
             <p className="eyebrow">{config.label} kaydı</p>
             <h2 className="h4 mb-0" id="record-form-title">
-              {record ? "Kaydı düzenle" : `Yeni ${config.label.toLocaleLowerCase("tr-TR")} ekle`}
+              {reprocess
+                ? "Tekrar işleme al - yeni kayıt"
+                : record
+                  ? "Kaydı düzenle"
+                  : `Yeni ${config.label.toLocaleLowerCase("tr-TR")} ekle`}
             </h2>
           </div>
           <button

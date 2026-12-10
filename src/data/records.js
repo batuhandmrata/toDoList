@@ -203,7 +203,7 @@ function createRecordPayload(type, values) {
 }
 
 export async function createRecord(type, values) {
-  const { client } = await getAuthenticatedClient();
+  const { client, session } = await getAuthenticatedClient();
   const config = getRecordConfig(type);
   const timestamp = new Date().toISOString();
   const payload = {
@@ -253,7 +253,7 @@ export async function createRecord(type, values) {
           continue;
         }
         const blob = await response.blob();
-        const newPath = `${record.created_by ?? "record"}/${type}/${record.id}/${slot}-${crypto.randomUUID()}.webp`;
+        const newPath = `${session.user.id}/${type}/${record.id}/${slot}-${crypto.randomUUID()}.webp`;
         const uploaded = await client.storage
           .from(STORAGE_BUCKET)
           .upload(newPath, blob, {
@@ -272,6 +272,16 @@ export async function createRecord(type, values) {
       throw new Error("Eski fotoğraf yeni siparişe güvenli şekilde kopyalanamadı.");
     }
     if (Object.keys(photoUpdates).length) {
+      const selectedSlot = [1, 2, 3].find(
+        (slot) => photoUpdates[`photo_${slot}_path`]
+      ) || null;
+      if (values.main_photo_slot && photoUpdates[`photo_${values.main_photo_slot}_path`]) {
+        photoUpdates.main_photo_slot = values.main_photo_slot;
+      } else if (selectedSlot) {
+        photoUpdates.main_photo_slot = selectedSlot;
+      } else {
+        photoUpdates.main_photo_slot = null;
+      }
       const copied = await client
         .from(config.table)
         .update({ ...photoUpdates, updated_at: new Date().toISOString() })
@@ -284,7 +294,8 @@ export async function createRecord(type, values) {
 
   try {
     if (Array.isArray(values._materials) && values._materials.length) {
-      await saveMaterialRows(type, record.id, values._materials);
+      const independentMaterials = values._materials.map((row) => ({ ...row, id: null }));
+      await saveMaterialRows(type, record.id, independentMaterials);
     }
     if (Array.isArray(values._photos)) {
       const photoUpdates = {};
@@ -388,8 +399,6 @@ export async function updateRecordFlags(type, id, flags) {
   if (flags.is_completed === false) payload.completed_at = null;
   if (flags.is_completed === true) {
     payload.completed_at = new Date().toISOString();
-    payload.status = "Üretim Tamamlandı";
-    payload.is_archived = true;
   }
 
   let recordResult = await client
@@ -438,7 +447,6 @@ export async function updateProductionStatus(type, id, status, note, currentReco
   };
   if (isProductionComplete) {
     payload.is_completed = true;
-    payload.is_archived = true;
     payload.completed_at = timestamp;
   }
 

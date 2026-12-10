@@ -451,6 +451,16 @@ textarea {
   background: #fff;
 }
 
+.record-row-completed .record-primary,
+.record-row-completed .record-secondary,
+.record-row-completed .record-card-heading h2,
+.record-card.is-completed h2,
+.record-card.is-completed .record-secondary {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  text-decoration-color: #8794a1;
+}
+
 .record-card-heading {
   display: flex;
   align-items: flex-start;
@@ -460,6 +470,22 @@ textarea {
 
 .record-card-heading h2 {
   color: var(--ink);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.record-card-heading .record-secondary {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #1f3a52;
+  font-size: 0.92rem;
+  font-weight: 700;
 }
 
 .record-card-details {
@@ -902,6 +928,82 @@ textarea {
   font-size: 0.78rem;
 }
 
+.record-photo-lightbox-stage {
+  position: relative;
+  width: min(84vw, 980px);
+  height: min(70vh, 720px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.65rem;
+  background: #111922;
+}
+
+.record-photo-lightbox-stage > img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 0;
+}
+
+.gallery-nav {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translateY(-50%);
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 50%;
+  background: rgb(12 20 29 / 72%);
+  color: #fff;
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.gallery-nav-prev {
+  left: 0.65rem;
+}
+
+.gallery-nav-next {
+  right: 0.65rem;
+}
+
+.record-photo-thumbnails {
+  display: flex;
+  justify-content: center;
+  gap: 0.45rem;
+  max-width: 84vw;
+  overflow-x: auto;
+}
+
+.record-photo-thumbnails button {
+  width: 62px;
+  height: 48px;
+  flex: 0 0 auto;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 0.45rem;
+  background: #eef2f5;
+}
+
+.record-photo-thumbnails button.is-active {
+  border-color: #ed7a32;
+}
+
+.record-photo-thumbnails img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  border-radius: 0.25rem;
+  background: #fff;
+}
+
 .record-list-photo-empty,
 .record-card-photo-empty {
   display: grid;
@@ -1080,6 +1182,82 @@ textarea {
   overflow-x: auto;
 }
 
+.material-section-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.material-read-wrap {
+  overflow-x: auto;
+  border: 1px solid #e5eaef;
+  border-radius: 0.65rem;
+}
+
+.material-read-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.material-read-table th,
+.material-read-table td {
+  padding: 0.72rem 0.8rem;
+  border-bottom: 1px solid #edf1f4;
+  text-align: left;
+  white-space: normal;
+}
+
+.material-read-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f4f7f9;
+  color: #667689;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.material-read-table td:first-child,
+.material-read-table th:first-child,
+.material-read-table td:last-child,
+.material-read-table th:last-child {
+  width: 72px;
+  text-align: center;
+}
+
+.material-row-order {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+}
+
+.material-row-order .btn {
+  min-width: 22px;
+  padding: 0.1rem;
+}
+
+.material-review-modal {
+  width: min(94vw, 980px);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  padding: 1.1rem;
+  border-radius: 0.8rem;
+  background: #fff;
+  box-shadow: 0 24px 70px rgb(5 14 24 / 35%);
+}
+
+.material-review-scroll {
+  min-height: 240px;
+  overflow: auto;
+  border: 1px solid #e5eaef;
+  border-radius: 0.65rem;
+}
+
 .material-grid-header,
 .material-grid-row {
   display: grid;
@@ -1164,6 +1342,10 @@ textarea {
   width: min(100%, 500px);
 }
 
+.print-order-sheet {
+  display: none;
+}
+
 @media (max-width: 920px) {
   .record-table-wrap {
     display: none;
@@ -1176,6 +1358,17 @@ textarea {
 }
 
 @media (max-width: 640px) {
+  .record-photo-lightbox {
+    width: 100%;
+  }
+  .record-photo-lightbox-stage {
+    width: calc(100vw - 2.4rem);
+    height: 58vh;
+  }
+  .gallery-nav {
+    width: 38px;
+    height: 38px;
+  }
   .navbar-brand-mark strong,
   .navbar-brand-mark b {
     font-size: 1.12rem;
@@ -1376,6 +1569,135 @@ textarea {
     overflow: visible;
     border: 0;
     box-shadow: none;
+    display: none !important;
+  }
+
+  .print-order-sheet {
+    display: block;
+    color: #1d2a36;
+  }
+
+  .print-order-header {
+    display: grid;
+    grid-template-columns: 140px 1fr 150px;
+    align-items: center;
+    gap: 1rem;
+    min-height: 60px;
+    padding-bottom: 0.8rem;
+    border-bottom: 2px solid #ed7a32;
+  }
+
+  .print-order-header img {
+    width: 140px;
+    height: 38px;
+    object-fit: contain;
+  }
+
+  .print-order-header h1 {
+    margin: 0;
+    font-size: 18pt;
+  }
+
+  .print-order-header p {
+    margin: 0.15rem 0 0;
+    color: #ed7a32;
+    font-size: 9pt;
+    font-weight: 800;
+  }
+
+  .print-order-meta {
+    display: grid;
+    gap: 0.35rem;
+    font-size: 8pt;
+  }
+
+  .print-order-meta span,
+  .print-order-section dl div {
+    display: grid;
+  }
+
+  .print-order-meta b,
+  .print-order-section dt {
+    color: #6a7886;
+  }
+
+  .print-order-section {
+    break-inside: avoid;
+    margin-top: 0.75rem;
+  }
+
+  .print-order-section h2 {
+    margin: 0 0 0.35rem;
+    padding-bottom: 0.25rem;
+    border-bottom: 1px solid #ccd4dc;
+    font-size: 11pt;
+  }
+
+  .print-order-section dl {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.45rem 1rem;
+    margin: 0;
+  }
+
+  .print-order-section dd {
+    margin: 0;
+  }
+
+  .print-order-photos {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+  }
+
+  .print-order-photos figure {
+    height: 150px;
+    margin: 0;
+  }
+
+  .print-order-photos img {
+    width: 100%;
+    height: 125px;
+    object-fit: contain;
+    border: 1px solid #dde4ea;
+  }
+
+  .print-order-photos figcaption {
+    font-size: 8pt;
+    text-align: center;
+  }
+
+  .print-material-section {
+    break-inside: auto;
+  }
+
+  .print-material-section table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .print-material-section th,
+  .print-material-section td {
+    padding: 0.38rem;
+    border: 1px solid #dce3e8;
+    font-size: 8.5pt;
+  }
+
+  .print-material-section tr {
+    break-inside: avoid;
+  }
+
+  .print-order-notes {
+    min-height: 32px;
+  }
+
+  .print-order-sheet footer {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.8rem;
+    padding-top: 0.35rem;
+    border-top: 1px solid #ccd4dc;
+    font-size: 8pt;
   }
 
   .record-modal-header,

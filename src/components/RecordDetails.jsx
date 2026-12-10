@@ -13,6 +13,7 @@ import {
 } from "../data/records";
 import { formatDate, formatTimestamp } from "../utils/dates";
 import PhotoManager from "./PhotoManager";
+import PrintOrder from "./PrintOrder";
 
 const TABS = [
   ["info", "Sipariş Bilgileri"],
@@ -39,6 +40,9 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
   const [materialError, setMaterialError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [materialEditing, setMaterialEditing] = useState(false);
+  const [materialReviewOpen, setMaterialReviewOpen] = useState(false);
+  const [materialSnapshot, setMaterialSnapshot] = useState([]);
   const lock = useRef(false);
 
   useEffect(() => {
@@ -211,6 +215,26 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
     ]);
   }
 
+  function startMaterialEdit() {
+    setMaterialSnapshot(materials.map((row) => ({ ...row })));
+    setMaterialEditing(true);
+  }
+
+  function cancelMaterialEdit() {
+    setMaterials(materialSnapshot);
+    setMaterialEditing(false);
+  }
+
+  function moveMaterial(index, direction) {
+    setMaterials((current) => {
+      const target = index + direction;
+      if (target < 0 || target >= current.length) return current;
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
   function updateMaterialRow(index, field, value) {
     setMaterials((current) =>
       current.map((row, rowIndex) =>
@@ -251,6 +275,7 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
     try {
       const saved = await saveMaterialRows(type, record.id, materials);
       setMaterials(saved);
+      setMaterialEditing(false);
       setNotice("Malzeme dökümü kaydedildi.");
     } catch (error) {
       setMaterialError(error instanceof Error ? error.message : "Malzeme dökümü kaydedilemedi.");
@@ -381,10 +406,50 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                 <span><strong>{totalQuantity}</strong> toplam adet</span>
               </div>
             </div>
+            <div className="material-section-actions">
+              {!materialEditing ? (
+                <>
+                  <button className="btn btn-sm btn-outline-primary" onClick={startMaterialEdit} type="button">
+                    Düzenle
+                  </button>
+                  <button className="btn btn-sm btn-outline-secondary" onClick={() => setMaterialReviewOpen(true)} type="button">
+                    Tamamını İncele
+                  </button>
+                </>
+              ) : null}
+            </div>
 
             {materialError && <div className="alert alert-danger" role="alert">{materialError}</div>}
             {loadingMaterials ? (
               <div className="inline-loading" role="status">Malzeme dökümü yükleniyor...</div>
+            ) : !materialEditing ? (
+              <div className="material-read-wrap">
+                <table className="material-read-table">
+                  <thead>
+                    <tr>
+                      <th>Sıra</th>
+                      <th>Parça adı</th>
+                      <th>Malzeme türü</th>
+                      <th>Ölçü</th>
+                      <th>Miktar</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {materials.map((row, index) => (
+                      <tr key={row.id || `read-${index}`}>
+                        <td>{index + 1}</td>
+                        <td>{row.part_name || "—"}</td>
+                        <td>{row.material_type || "—"}</td>
+                        <td>{row.measure || "—"}</td>
+                        <td>{row.quantity}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {materials.length === 0 && (
+                  <p className="history-empty">Henüz malzeme dökümü satırı yok.</p>
+                )}
+              </div>
             ) : (
               <form onSubmit={handleSaveMaterials}>
                 <div className="material-grid">
@@ -398,7 +463,27 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                   </div>
                   {materials.map((row, index) => (
                     <div className="material-grid-row" key={row.id || `new-${index}`}>
-                      <span>{index + 1}</span>
+                      <div className="material-row-order">
+                        <span>{index + 1}</span>
+                        <button
+                          aria-label={`${index + 1}. satırı yukarı taşı`}
+                          className="btn btn-sm btn-link"
+                          disabled={busy || index === 0}
+                          onClick={() => moveMaterial(index, -1)}
+                          type="button"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          aria-label={`${index + 1}. satırı aşağı taşı`}
+                          className="btn btn-sm btn-link"
+                          disabled={busy || index === materials.length - 1}
+                          onClick={() => moveMaterial(index, 1)}
+                          type="button"
+                        >
+                          ↓
+                        </button>
+                      </div>
                       <input
                         aria-label={`${index + 1}. parça adı`}
                         className="form-control"
@@ -449,6 +534,9 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                 <div className="record-form-actions">
                   <button className="btn btn-outline-secondary" disabled={busy} onClick={addMaterialRow} type="button">
                     Satır ekle
+                  </button>
+                  <button className="btn btn-outline-secondary" disabled={busy} onClick={cancelMaterialEdit} type="button">
+                    Vazgeç
                   </button>
                   <button className="btn btn-primary" disabled={busy} type="submit">
                     {busy ? "Kaydediliyor..." : "Malzeme dökümünü kaydet"}
@@ -698,7 +786,83 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
             )}
           </section>
         )}
+        {materialReviewOpen && (
+          <div
+            className="lightbox-backdrop material-review-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setMaterialReviewOpen(false);
+            }}
+            role="presentation"
+          >
+            <section
+              aria-modal="true"
+              aria-labelledby="material-review-title"
+              className="material-review-modal"
+              role="dialog"
+            >
+              <div className="record-modal-header">
+                <div>
+                  <p className="eyebrow">Malzeme dökümü</p>
+                  <h2 className="h4 mb-0" id="material-review-title">
+                    {currentRecord[config.nameField]}
+                  </h2>
+                </div>
+                <button
+                  aria-label="Malzeme inceleme ekranını kapat"
+                  className="btn-close"
+                  onClick={() => setMaterialReviewOpen(false)}
+                  type="button"
+                />
+              </div>
+              <div className="material-review-scroll">
+                <table className="material-read-table">
+                  <thead>
+                    <tr>
+                      <th>Sıra</th>
+                      <th>Parça adı</th>
+                      <th>Malzeme türü</th>
+                      <th>Ölçü</th>
+                      <th>Miktar</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {materials.map((row, index) => (
+                      <tr key={row.id || `review-${index}`}>
+                        <td>{index + 1}</td>
+                        <td>{row.part_name || "—"}</td>
+                        <td>{row.material_type || "—"}</td>
+                        <td>{row.measure || "—"}</td>
+                        <td>{row.quantity}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="record-form-actions">
+                <button className="btn btn-outline-secondary" onClick={() => setMaterialReviewOpen(false)} type="button">
+                  Kapat
+                </button>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => {
+                    setMaterialReviewOpen(false);
+                    setActiveTab("materials");
+                    startMaterialEdit();
+                  }}
+                  type="button"
+                >
+                  Düzenle
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
       </section>
+      <PrintOrder
+        materials={materials}
+        record={currentRecord}
+        type={type}
+      />
     </div>
   );
 }

@@ -119,10 +119,10 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   }, [records]);
 
   const activeOrders = records.orders.filter(
-    (record) => !record.is_completed && !record.is_archived
+    (record) => !record.is_archived
   );
   const activeSamples = records.samples.filter(
-    (record) => !record.is_completed && !record.is_archived
+    (record) => !record.is_archived
   );
   const completedCount = [...records.orders, ...records.samples].filter(
     (record) => record.is_completed
@@ -133,14 +133,14 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
       view === "archive"
         ? [
             ...records.orders
-              .filter((record) => record.is_completed || record.is_archived)
+              .filter((record) => record.is_archived)
               .map((record) => ({ type: "orders", record })),
             ...records.samples
-              .filter((record) => record.is_completed || record.is_archived)
+              .filter((record) => record.is_archived)
               .map((record) => ({ type: "samples", record })),
           ]
         : records[view]
-            .filter((record) => !record.is_completed && !record.is_archived)
+            .filter((record) => !record.is_archived)
             .map((record) => ({ type: view, record }));
 
     const normalizedSearch = search.trim().toLocaleLowerCase("tr-TR");
@@ -162,10 +162,10 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     const source =
       view === "archive"
         ? [...records.orders, ...records.samples].filter(
-            (record) => record.is_completed || record.is_archived
+            (record) => record.is_archived
           )
         : records[view].filter(
-            (record) => !record.is_completed && !record.is_archived
+            (record) => !record.is_archived
           );
     return [...new Set(source.map((record) => record.customer).filter(Boolean))]
       .sort((left, right) => left.localeCompare(right, "tr"));
@@ -221,6 +221,14 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     void runMutation(
       () => updateRecordFlags(type, record.id, { is_completed: true }),
       `${RECORD_TYPES[type].label} tamamlandı.`,
+      type
+    );
+  }
+
+  function handleUncomplete(type, record) {
+    void runMutation(
+      () => updateRecordFlags(type, record.id, { is_completed: false }),
+      `${RECORD_TYPES[type].label} tekrar aktif üretim durumuna alındı.`,
       type
     );
   }
@@ -478,6 +486,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
               items={filteredItems}
               onArchive={handleArchive}
               onComplete={handleComplete}
+              onUncomplete={handleUncomplete}
               onDetails={(type, record) => setDetailState({ type, record })}
               onEdit={(type, record) => setFormState({ type, record })}
               onDelete={handleDeleteRequest}

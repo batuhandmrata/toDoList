@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RECORD_TYPES } from "../data/records";
 import { formatDate, getDueInfo } from "../utils/dates";
 
@@ -23,6 +23,7 @@ function RecordActions({
   onDetails,
   onEdit,
   onComplete,
+  onUncomplete,
   onArchive,
   onRestore,
   onDelete,
@@ -64,14 +65,25 @@ function RecordActions({
           >
             Düzenle
           </button>
-          <button
-            className="btn btn-sm btn-outline-success"
-            disabled={busy}
-            onClick={() => onComplete(type, record)}
-            type="button"
-          >
-            Tamamla
-          </button>
+          {record.is_completed ? (
+            <button
+              className="btn btn-sm btn-outline-warning"
+              disabled={busy}
+              onClick={() => onUncomplete(type, record)}
+              type="button"
+            >
+              Tamamlanmadı yap
+            </button>
+          ) : (
+            <button
+              className="btn btn-sm btn-outline-success"
+              disabled={busy}
+              onClick={() => onComplete(type, record)}
+              type="button"
+            >
+              Tamamla
+            </button>
+          )}
           <button
             className="btn btn-sm btn-outline-secondary"
             disabled={busy}
@@ -111,12 +123,57 @@ export default function RecordTable({
   onDetails,
   onEdit,
   onComplete,
+  onUncomplete,
   onArchive,
   onRestore,
   onDelete,
   photoUrls,
 }) {
   const [preview, setPreview] = useState(null);
+
+  function openGallery(record, type) {
+    const slots = [1, 2, 3].filter((slot) => record[`photo_${slot}_path`]);
+    const mainSlot = slots.includes(record.main_photo_slot)
+      ? record.main_photo_slot
+      : slots[0];
+    const orderedSlots = mainSlot
+      ? [mainSlot, ...slots.filter((slot) => slot !== mainSlot)]
+      : slots;
+    const photos = orderedSlots
+      .map((slot) => ({
+        slot,
+        url: photoUrls?.[record[`photo_${slot}_path`]],
+      }))
+      .filter((photo) => photo.url);
+    if (!photos.length) return;
+    setPreview({
+      photos,
+      index: 0,
+      title: record[RECORD_TYPES[type].nameField],
+      customer: record.customer,
+    });
+  }
+
+  useEffect(() => {
+    if (!preview) return undefined;
+    function handleKeyDown(event) {
+      if (event.key === "Escape") setPreview(null);
+      if (event.key === "ArrowRight" && preview.photos.length > 1) {
+        setPreview((current) => ({
+          ...current,
+          index: (current.index + 1) % current.photos.length,
+        }));
+      }
+      if (event.key === "ArrowLeft" && preview.photos.length > 1) {
+        setPreview((current) => ({
+          ...current,
+          index: (current.index - 1 + current.photos.length) % current.photos.length,
+        }));
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [preview]);
 
   if (items.length === 0) {
     return (
@@ -145,7 +202,7 @@ export default function RecordTable({
           </thead>
           <tbody>
             {items.map(({ type, record }) => (
-              <tr key={`${type}-${record.id}`}>
+              <tr className={record.is_completed ? "record-row-completed" : ""} key={`${type}-${record.id}`}>
                 <td>
                   {(() => {
                     const slot = record.main_photo_slot && [1,2,3].includes(record.main_photo_slot)
@@ -156,11 +213,7 @@ export default function RecordTable({
                     return url ? (
                       <button
                         className="record-photo-button"
-                        onClick={() => setPreview({
-                          url,
-                          title: record[RECORD_TYPES[type].nameField],
-                          customer: record.customer,
-                        })}
+                        onClick={() => openGallery(record, type)}
                         type="button"
                         aria-label={`${record.customer} - ${record[RECORD_TYPES[type].nameField]} fotoğrafını büyüt`}
                       >
@@ -191,6 +244,7 @@ export default function RecordTable({
                     busy={busy}
                     onArchive={onArchive}
                     onComplete={onComplete}
+                    onUncomplete={onUncomplete}
                     onDetails={onDetails}
                     onEdit={onEdit}
                     onDelete={onDelete}
@@ -207,7 +261,7 @@ export default function RecordTable({
 
       <div className="record-cards">
         {items.map(({ type, record }) => (
-          <article className="record-card" key={`${type}-${record.id}`}>
+          <article className={`record-card${record.is_completed ? " is-completed" : ""}`} key={`${type}-${record.id}`}>
             <div className="record-card-heading">
               {(() => {
                 const slot = record.main_photo_slot && [1,2,3].includes(record.main_photo_slot)
@@ -218,11 +272,7 @@ export default function RecordTable({
                 return url ? (
                   <button
                     className="record-photo-button"
-                    onClick={() => setPreview({
-                      url,
-                      title: record[RECORD_TYPES[type].nameField],
-                      customer: record.customer,
-                    })}
+                    onClick={() => openGallery(record, type)}
                     type="button"
                     aria-label={`${record.customer} - ${record[RECORD_TYPES[type].nameField]} fotoğrafını büyüt`}
                   >
@@ -250,6 +300,7 @@ export default function RecordTable({
               busy={busy}
               onArchive={onArchive}
               onComplete={onComplete}
+              onUncomplete={onUncomplete}
               onDetails={onDetails}
               onEdit={onEdit}
               onDelete={onDelete}
@@ -277,9 +328,54 @@ export default function RecordTable({
             />
             <div className="record-photo-lightbox-title">
               <strong>{preview.title}</strong>
-              <span>{preview.customer}</span>
+              <span>{preview.index + 1} / {preview.photos.length}</span>
             </div>
-            <img alt={`${preview.customer} - ${preview.title}`} src={preview.url} />
+            <div className="record-photo-lightbox-stage">
+              {preview.photos.length > 1 && (
+                <button
+                  aria-label="Önceki fotoğraf"
+                  className="gallery-nav gallery-nav-prev"
+                  onClick={() => setPreview((current) => ({
+                    ...current,
+                    index: (current.index - 1 + current.photos.length) % current.photos.length,
+                  }))}
+                  type="button"
+                >
+                  ‹
+                </button>
+              )}
+              <img
+                alt={`${preview.customer} - ${preview.title}`}
+                src={preview.photos[preview.index].url}
+              />
+              {preview.photos.length > 1 && (
+                <button
+                  aria-label="Sonraki fotoğraf"
+                  className="gallery-nav gallery-nav-next"
+                  onClick={() => setPreview((current) => ({
+                    ...current,
+                    index: (current.index + 1) % current.photos.length,
+                  }))}
+                  type="button"
+                >
+                  ›
+                </button>
+              )}
+            </div>
+            {preview.photos.length > 1 && (
+              <div className="record-photo-thumbnails">
+                {preview.photos.map((photo, index) => (
+                  <button
+                    className={index === preview.index ? "is-active" : ""}
+                    key={`${photo.slot}-${photo.url}`}
+                    onClick={() => setPreview((current) => ({ ...current, index }))}
+                    type="button"
+                  >
+                    <img alt={`Fotoğraf ${index + 1}`} src={photo.url} />
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       )}
