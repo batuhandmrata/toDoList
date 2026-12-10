@@ -55,6 +55,18 @@ export default function AttachmentManager({ type, recordId }) {
     return () => { active = false; };
   }, [type, recordId]);
 
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!error) return undefined;
+    const timer = window.setTimeout(() => setError(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [error]);
+
   async function handleUpload(event) {
     const files = [...(event.target.files || [])];
     event.target.value = "";

@@ -341,6 +341,9 @@ export async function updateRecord(type, id, values) {
     ...createRecordPayload(type, values),
     updated_at: new Date().toISOString(),
   };
+  if (!Object.prototype.hasOwnProperty.call(values, "status")) {
+    delete payload.status;
+  }
   let recordResult = await client
     .from(config.table)
     .update(payload)

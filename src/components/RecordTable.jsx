@@ -21,7 +21,6 @@ function RecordActions({
   archivedView,
   busy,
   onDetails,
-  onEdit,
   onComplete,
   onUncomplete,
   onArchive,
@@ -58,13 +57,6 @@ function RecordActions({
         </>
       ) : (
         <>
-          <button
-            className="btn btn-sm btn-outline-primary"
-            onClick={() => onEdit(type, record)}
-            type="button"
-          >
-            Düzenle
-          </button>
           {record.is_completed ? (
             <button
               className="btn btn-sm btn-outline-warning"
@@ -121,7 +113,6 @@ export default function RecordTable({
   archivedView,
   busy,
   onDetails,
-  onEdit,
   onComplete,
   onUncomplete,
   onArchive,
@@ -269,7 +260,6 @@ export default function RecordTable({
                     onComplete={onComplete}
                     onUncomplete={onUncomplete}
                     onDetails={onDetails}
-                    onEdit={onEdit}
                     onDelete={onDelete}
                     onRestore={onRestore}
                     record={record}
@@ -346,7 +336,6 @@ export default function RecordTable({
               onComplete={onComplete}
               onUncomplete={onUncomplete}
               onDetails={onDetails}
-              onEdit={onEdit}
               onDelete={onDelete}
               onRestore={onRestore}
               record={record}

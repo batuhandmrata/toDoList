@@ -47,13 +47,15 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
   const dirty = JSON.stringify(values) !== initialValues;
 
   useEffect(() => {
+    const sourceType =
+      reprocess && record?.source_sample_id ? "samples" : type;
     const sourceId =
       reprocess
-        ? (type === "orders" ? record?.source_order_id : record?.source_sample_id)
+        ? (sourceType === "orders" ? record?.source_order_id : record?.source_sample_id)
         : record?.id;
     if (!sourceId) return;
     let active = true;
-    loadMaterials(type, sourceId)
+    loadMaterials(sourceType, sourceId)
       .then((rows) => {
         if (active) setMaterials(rows);
       })
@@ -154,7 +156,7 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
     if (reprocess) {
       payload.status = "Bekliyor";
       payload.source_order_id = type === "orders" ? record.source_order_id : null;
-      payload.source_sample_id = type === "samples" ? record.source_sample_id : null;
+      payload.source_sample_id = record.source_sample_id || (type === "samples" ? record.id : null);
       payload.is_completed = false;
       payload.is_archived = false;
       payload.photo_1_path = retainedPhotoPaths[0];

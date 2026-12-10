@@ -451,6 +451,28 @@ textarea {
   background: #fff;
 }
 
+.archive-tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+  border-bottom: 1px solid #dfe6ec;
+}
+
+.archive-tab {
+  padding: 0.65rem 0.9rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #66788a;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.archive-tab.is-active {
+  border-bottom-color: #ed7a32;
+  color: #26394b;
+}
+
 .record-table tbody tr:not(.record-row-completed) {
   cursor: pointer;
   transition: background-color 120ms ease;

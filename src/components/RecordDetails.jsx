@@ -10,6 +10,7 @@ import {
   softDeleteProductionLog,
   updateProductionLog,
   updateProductionStatus,
+  updateRecord,
 } from "../data/records";
 import { formatDate, formatTimestamp } from "../utils/dates";
 import PhotoManager from "./PhotoManager";
@@ -22,7 +23,7 @@ const TABS = [
   ["production", "Üretim Takibi"],
 ];
 
-export default function RecordDetails({ type, record, userId, onClose, onRecordChange, onReprocess }) {
+export default function RecordDetails({ type, record, userId, onClose, onRecordChange, onReprocess, onConvertToOrder }) {
   const config = RECORD_TYPES[type];
   const [activeTab, setActiveTab] = useState("info");
   const [currentRecord, setCurrentRecord] = useState(record);
@@ -44,12 +45,29 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
   const [materialEditing, setMaterialEditing] = useState(false);
   const [materialReviewOpen, setMaterialReviewOpen] = useState(false);
   const [materialSnapshot, setMaterialSnapshot] = useState([]);
+  const [editMode, setEditMode] = useState(false);
+  const [editValues, setEditValues] = useState({});
   const lock = useRef(false);
 
   useEffect(() => {
     setCurrentRecord(record);
     setProductionStatus(record.status || "Bekliyor");
   }, [record]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!logError && !materialError) return undefined;
+    const timer = window.setTimeout(() => {
+      setLogError("");
+      setMaterialError("");
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [logError, materialError]);
 
   useEffect(() => {
     let active = true;
@@ -97,6 +115,46 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
   function updateRecordFromChild(next) {
     setCurrentRecord(next);
     onRecordChange?.(next);
+  }
+
+  function startEdit() {
+    setEditValues({
+      customer: currentRecord.customer || "",
+      [config.nameField]: currentRecord[config.nameField] || "",
+      quantity: currentRecord.quantity || 1,
+      color_ral: currentRecord.color_ral || "",
+      order_date: currentRecord.order_date || "",
+      due_date: currentRecord.due_date || "",
+      notes: currentRecord.notes || "",
+      package_size: currentRecord.package_size || "",
+      pallet_info: currentRecord.pallet_info || "",
+    });
+    setEditMode(true);
+  }
+
+  function cancelEdit() {
+    setEditMode(false);
+    setEditValues({});
+  }
+
+  async function saveBasicEdit(event) {
+    event.preventDefault();
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setLogError("");
+    setNotice("");
+    try {
+      const updated = await updateRecord(type, record.id, editValues);
+      updateRecordFromChild(updated);
+      setEditMode(false);
+      setNotice("Kayıt bilgileri güncellendi.");
+    } catch (error) {
+      setLogError(error instanceof Error ? error.message : "Kayıt güncellenemedi.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
   }
 
   async function refreshLogs() {
@@ -318,6 +376,20 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
             </h2>
           </div>
           <div className="detail-header-actions">
+            {!editMode && (
+              <button className="btn btn-sm btn-primary" onClick={startEdit} type="button">
+                Düzenle
+              </button>
+            )}
+            {type === "samples" && !currentRecord.is_archived && (
+              <button
+                className="btn btn-sm btn-primary"
+                onClick={() => onConvertToOrder?.(currentRecord)}
+                type="button"
+              >
+                Sipariş Olarak İşleme Al
+              </button>
+            )}
             {currentRecord.is_archived && (
               <button
                 className="btn btn-sm btn-primary"
@@ -360,6 +432,55 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
 
         {activeTab === "info" && (
           <div className="detail-info-tab">
+            {editMode ? (
+              <form className="detail-edit-form" onSubmit={saveBasicEdit}>
+                <div className="record-form-grid">
+                  <label className="form-field">
+                    <span>Müşteri</span>
+                    <input className="form-control" required value={editValues.customer || ""} onChange={(event) => setEditValues((v) => ({ ...v, customer: event.target.value }))} />
+                  </label>
+                  <label className="form-field">
+                    <span>{config.nameLabel}</span>
+                    <input className="form-control" required value={editValues[config.nameField] || ""} onChange={(event) => setEditValues((v) => ({ ...v, [config.nameField]: event.target.value }))} />
+                  </label>
+                  <label className="form-field">
+                    <span>Adet</span>
+                    <input className="form-control" min="1" type="number" required value={editValues.quantity} onChange={(event) => setEditValues((v) => ({ ...v, quantity: event.target.value }))} />
+                  </label>
+                  <label className="form-field">
+                    <span>Renk / RAL</span>
+                    <input className="form-control" value={editValues.color_ral || ""} onChange={(event) => setEditValues((v) => ({ ...v, color_ral: event.target.value }))} />
+                  </label>
+                  {type === "orders" && (
+                    <label className="form-field">
+                      <span>Sipariş tarihi</span>
+                      <input className="form-control" type="date" value={editValues.order_date || ""} onChange={(event) => setEditValues((v) => ({ ...v, order_date: event.target.value }))} />
+                    </label>
+                  )}
+                  <label className="form-field">
+                    <span>Termin tarihi</span>
+                    <input className="form-control" type="date" value={editValues.due_date || ""} onChange={(event) => setEditValues((v) => ({ ...v, due_date: event.target.value }))} />
+                  </label>
+                  <label className="form-field">
+                    <span>Koli ölçüsü</span>
+                    <input className="form-control" value={editValues.package_size || ""} onChange={(event) => setEditValues((v) => ({ ...v, package_size: event.target.value }))} />
+                  </label>
+                  <label className="form-field">
+                    <span>Palet bilgisi</span>
+                    <input className="form-control" value={editValues.pallet_info || ""} onChange={(event) => setEditValues((v) => ({ ...v, pallet_info: event.target.value }))} />
+                  </label>
+                  <label className="form-field form-field-wide">
+                    <span>Genel not</span>
+                    <textarea className="form-control" rows="4" value={editValues.notes || ""} onChange={(event) => setEditValues((v) => ({ ...v, notes: event.target.value }))} />
+                  </label>
+                </div>
+                <div className="record-form-actions">
+                  <button className="btn btn-outline-secondary" disabled={busy} onClick={cancelEdit} type="button">Vazgeç</button>
+                  <button className="btn btn-primary" disabled={busy} type="submit">{busy ? "Kaydediliyor..." : "Değişiklikleri kaydet"}</button>
+                </div>
+              </form>
+            ) : (
+            <>
             <dl className="record-detail-grid">
               <div><dt>Müşteri</dt><dd>{currentRecord.customer || "—"}</dd></div>
               <div><dt>{config.nameLabel}</dt><dd>{currentRecord[config.nameField] || "—"}</dd></div>
@@ -396,6 +517,8 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
               recordId={currentRecord.id}
               type={type}
             />
+            </>
+            )}
           </div>
         )}
 

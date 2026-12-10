@@ -12,6 +12,7 @@ import {
 import RecordDetails from "./RecordDetails";
 import RecordForm from "./RecordForm";
 import RecordTable from "./RecordTable";
+import { getTodayInIstanbul } from "../utils/dates";
 
 const VIEWS = ["orders", "samples", "archive"];
 const VIEW_LABELS = {
@@ -63,14 +64,27 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   const [photoUrls, setPhotoUrls] = useState({});
   const [attachmentCounts, setAttachmentCounts] = useState({});
   const [toasts, setToasts] = useState([]);
+  const [archiveSubView, setArchiveSubView] = useState("orders");
   const mutationLock = useRef(false);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!actionError) return undefined;
+    const timer = window.setTimeout(() => setActionError(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [actionError]);
 
   function showToast(message, tone = "success") {
     const id = `${Date.now()}-${Math.random()}`;
     setToasts((current) => [...current, { id, message, tone }]);
     window.setTimeout(() => {
       setToasts((current) => current.filter((toast) => toast.id !== id));
-    }, 3000);
+    }, tone === "danger" ? 5000 : 3000);
   }
 
   useEffect(() => {
@@ -153,12 +167,9 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     const items =
       view === "archive"
         ? [
-            ...records.orders
+            ...records[archiveSubView]
               .filter((record) => record.is_archived)
-              .map((record) => ({ type: "orders", record })),
-            ...records.samples
-              .filter((record) => record.is_archived)
-              .map((record) => ({ type: "samples", record })),
+              .map((record) => ({ type: archiveSubView, record })),
           ]
         : records[view]
             .filter((record) => !record.is_archived)
@@ -177,20 +188,18 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     });
 
     return sortByDueDate(filtered, sortDirection);
-  }, [view, records, search, customerFilter, sortDirection]);
+  }, [view, archiveSubView, records, search, customerFilter, sortDirection]);
 
   const customers = useMemo(() => {
     const source =
       view === "archive"
-        ? [...records.orders, ...records.samples].filter(
-            (record) => record.is_archived
-          )
+        ? records[archiveSubView].filter((record) => record.is_archived)
         : records[view].filter(
             (record) => !record.is_archived
           );
     return [...new Set(source.map((record) => record.customer).filter(Boolean))]
       .sort((left, right) => left.localeCompare(right, "tr"));
-  }, [view, records]);
+  }, [view, archiveSubView, records]);
 
   async function runMutation(action, successMessage, type) {
     if (mutationLock.current) {
@@ -350,6 +359,43 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     setFormState({ type, record: copiedRecord, reprocess: true });
   }
 
+  function handleConvertSampleToOrder(sourceRecord) {
+    const baseName = String(sourceRecord.product_name ?? "").trim();
+    const customer = String(sourceRecord.customer ?? "").trim();
+    let highest = 1;
+    for (const item of records.orders) {
+      if (String(item.customer ?? "").trim() !== customer) continue;
+      const itemName = String(item.order_name ?? "").trim();
+      if (itemName === baseName) highest = Math.max(highest, 1);
+      const match = itemName.match(/^(.+?)\s*\((\d+)\)$/);
+      if (match && match[1].trim() === baseName) {
+        highest = Math.max(highest, Number(match[2]));
+      }
+    }
+    const orderName = highest === 1 ? baseName : `${baseName} (${highest + 1})`;
+    setDetailState(null);
+    setFormState({
+      type: "orders",
+      reprocess: true,
+      record: {
+        ...sourceRecord,
+        id: undefined,
+        customer: sourceRecord.customer,
+        order_name: orderName,
+        quantity: 1,
+        order_date: getTodayInIstanbul(),
+        due_date: "",
+        product_name: sourceRecord.product_name,
+        is_completed: false,
+        is_archived: false,
+        completed_at: null,
+        status: "Bekliyor",
+        source_sample_id: sourceRecord.id,
+        source_order_id: null,
+      },
+    });
+  }
+
   const activeTitle =
     view === "archive" ? "Arşiv kayıtları" : RECORD_TYPES[view].pluralLabel;
 
@@ -408,6 +454,27 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
             </button>
           ))}
         </nav>
+
+        {view === "archive" && (
+          <div className="archive-tabs" role="tablist" aria-label="Arşiv türü">
+            {["orders", "samples"].map((item) => (
+              <button
+                aria-selected={archiveSubView === item}
+                className={`archive-tab${archiveSubView === item ? " is-active" : ""}`}
+                key={item}
+                onClick={() => {
+                  setArchiveSubView(item);
+                  setSearch("");
+                  setCustomerFilter("");
+                }}
+                role="tab"
+                type="button"
+              >
+                {RECORD_TYPES[item].pluralLabel} Arşivi
+              </button>
+            ))}
+          </div>
+        )}
 
         <section aria-labelledby="records-title" className="records-section">
           <div className="records-section-heading">
@@ -509,7 +576,6 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
               onComplete={handleComplete}
               onUncomplete={handleUncomplete}
               onDetails={(type, record) => setDetailState({ type, record })}
-              onEdit={(type, record) => setFormState({ type, record })}
               onDelete={handleDeleteRequest}
               onRestore={handleRestore}
               photoUrls={photoUrls}
@@ -624,6 +690,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
             );
           }}
           onReprocess={handleReprocess}
+          onConvertToOrder={handleConvertSampleToOrder}
         />
       )}
     </div>
