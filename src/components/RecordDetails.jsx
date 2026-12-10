@@ -14,6 +14,7 @@ import {
 import { formatDate, formatTimestamp } from "../utils/dates";
 import PhotoManager from "./PhotoManager";
 import PrintOrder from "./PrintOrder";
+import AttachmentManager from "./AttachmentManager";
 
 const TABS = [
   ["info", "Sipariş Bilgileri"],
@@ -389,6 +390,10 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
             <PhotoManager
               onChange={updateRecordFromChild}
               record={currentRecord}
+              type={type}
+            />
+            <AttachmentManager
+              recordId={currentRecord.id}
               type={type}
             />
           </div>

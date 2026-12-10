@@ -63,9 +63,12 @@ export function getDueInfo(record, today = getTodayInIstanbul()) {
     return { label: "Bugün termin", tone: "warning" };
   }
   if (daysRemaining === 1) {
-    return { label: "Yarın", tone: "warning" };
+    return { label: "1 gün kaldı", tone: "danger" };
   }
-  if (daysRemaining <= 2) {
+  if (daysRemaining <= 3) {
+    return { label: `${daysRemaining} gün kaldı`, tone: "danger" };
+  }
+  if (daysRemaining <= 6) {
     return { label: `${daysRemaining} gün kaldı`, tone: "warning" };
   }
 

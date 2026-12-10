@@ -7,6 +7,7 @@ import {
   updateRecordFlags,
   deleteRecord,
   getPhotoUrls,
+  loadAttachments,
 } from "../data/records";
 import RecordDetails from "./RecordDetails";
 import RecordForm from "./RecordForm";
@@ -60,6 +61,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   const [detailState, setDetailState] = useState(null);
   const [deleteState, setDeleteState] = useState(null);
   const [photoUrls, setPhotoUrls] = useState({});
+  const [attachmentCounts, setAttachmentCounts] = useState({});
   const [toasts, setToasts] = useState([]);
   const mutationLock = useRef(false);
 
@@ -116,6 +118,25 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     return () => {
       active = false;
     };
+  }, [records]);
+
+  useEffect(() => {
+    let active = true;
+    const pairs = [
+      ...records.orders.map((record) => ["orders", record.id]),
+      ...records.samples.map((record) => ["samples", record.id]),
+    ];
+    Promise.all(pairs.map(async ([type, id]) => {
+      try {
+        const items = await loadAttachments(type, id);
+        return [`${type}-${id}`, items.length];
+      } catch {
+        return [`${type}-${id}`, 0];
+      }
+    })).then((entries) => {
+      if (active) setAttachmentCounts(Object.fromEntries(entries));
+    });
+    return () => { active = false; };
   }, [records]);
 
   const activeOrders = records.orders.filter(
@@ -492,6 +513,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
               onDelete={handleDeleteRequest}
               onRestore={handleRestore}
               photoUrls={photoUrls}
+              attachmentCounts={attachmentCounts}
             />
           )}
         </section>

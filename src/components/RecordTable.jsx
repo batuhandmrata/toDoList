@@ -29,7 +29,7 @@ function RecordActions({
   onDelete,
 }) {
   return (
-    <div className="record-actions">
+    <div className="record-actions" onClick={(event) => event.stopPropagation()}>
       <button
         className="btn btn-sm btn-outline-secondary"
         onClick={() => onDetails(type, record)}
@@ -128,6 +128,7 @@ export default function RecordTable({
   onRestore,
   onDelete,
   photoUrls,
+  attachmentCounts,
 }) {
   const [preview, setPreview] = useState(null);
 
@@ -191,6 +192,7 @@ export default function RecordTable({
         <table className="table align-middle record-table">
           <thead>
             <tr>
+              <th>Sıra</th>
               <th>Fotoğraf</th>
               <th>Müşteri / kayıt</th>
               <th>Adet</th>
@@ -201,9 +203,22 @@ export default function RecordTable({
             </tr>
           </thead>
           <tbody>
-            {items.map(({ type, record }) => (
-              <tr className={record.is_completed ? "record-row-completed" : ""} key={`${type}-${record.id}`}>
-                <td>
+            {items.map(({ type, record }, index) => (
+              <tr
+                className={`${record.is_completed ? "record-row-completed " : ""}${index % 2 === 1 ? "record-row-alt" : ""}`}
+                key={`${type}-${record.id}`}
+                onClick={() => onDetails(type, record)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    onDetails(type, record);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+              >
+                <td><span className="record-order-index">{index + 1}</span></td>
+                <td onClick={(event) => event.stopPropagation()}>
                   {(() => {
                     const slot = record.main_photo_slot && [1,2,3].includes(record.main_photo_slot)
                       ? record.main_photo_slot
@@ -213,7 +228,10 @@ export default function RecordTable({
                     return url ? (
                       <button
                         className="record-photo-button"
-                        onClick={() => openGallery(record, type)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openGallery(record, type);
+                        }}
                         type="button"
                         aria-label={`${record.customer} - ${record[RECORD_TYPES[type].nameField]} fotoğrafını büyüt`}
                       >
@@ -230,6 +248,11 @@ export default function RecordTable({
                   {archivedView && (
                     <span className="record-type-label">{RECORD_TYPES[type].label}</span>
                   )}
+                  {attachmentCounts?.[`${type}-${record.id}`] > 0 && (
+                    <span className="record-attachment-count" title="Teknik doküman sayısı">
+                      📎 {attachmentCounts[`${type}-${record.id}`]}
+                    </span>
+                  )}
                 </td>
                 <td>{record.quantity}</td>
                 <td>{record.color_ral || "—"}</td>
@@ -238,7 +261,7 @@ export default function RecordTable({
                   <DueBadge record={record} />
                 </td>
                 <td><RecordBadges record={record} /></td>
-                <td className="text-end">
+                <td className="text-end" onClick={(event) => event.stopPropagation()}>
                   <RecordActions
                     archivedView={archivedView}
                     busy={busy}
@@ -260,8 +283,21 @@ export default function RecordTable({
       </div>
 
       <div className="record-cards">
-        {items.map(({ type, record }) => (
-          <article className={`record-card${record.is_completed ? " is-completed" : ""}`} key={`${type}-${record.id}`}>
+        {items.map(({ type, record }, index) => (
+          <article
+            className={`record-card${record.is_completed ? " is-completed" : ""}`}
+            key={`${type}-${record.id}`}
+            onClick={() => onDetails(type, record)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onDetails(type, record);
+              }
+            }}
+            role="button"
+            tabIndex={0}
+          >
+            <span className="record-order-index record-order-index-mobile">{index + 1}</span>
             <div className="record-card-heading">
               {(() => {
                 const slot = record.main_photo_slot && [1,2,3].includes(record.main_photo_slot)
@@ -272,7 +308,10 @@ export default function RecordTable({
                 return url ? (
                   <button
                     className="record-photo-button"
-                    onClick={() => openGallery(record, type)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      openGallery(record, type);
+                    }}
                     type="button"
                     aria-label={`${record.customer} - ${record[RECORD_TYPES[type].nameField]} fotoğrafını büyüt`}
                   >
@@ -284,6 +323,11 @@ export default function RecordTable({
               })()}
               <div>
                 <span className="record-type-label">{RECORD_TYPES[type].label}</span>
+                {attachmentCounts?.[`${type}-${record.id}`] > 0 && (
+                  <span className="record-attachment-count" title="Teknik doküman sayısı">
+                    📎 {attachmentCounts[`${type}-${record.id}`]}
+                  </span>
+                )}
                 <h2 className="h6 mb-1">{record[RECORD_TYPES[type].nameField]}</h2>
                 <p className="record-secondary mb-0">{record.customer}</p>
               </div>
@@ -327,7 +371,10 @@ export default function RecordTable({
               type="button"
             />
             <div className="record-photo-lightbox-title">
-              <strong>{preview.title}</strong>
+              <div>
+                <span><strong>Müşteri:</strong> {preview.customer}</span>
+                <span><strong>Sipariş:</strong> {preview.title}</span>
+              </div>
               <span>{preview.index + 1} / {preview.photos.length}</span>
             </div>
             <div className="record-photo-lightbox-stage">

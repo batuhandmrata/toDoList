@@ -16,6 +16,7 @@ export default function PhotoManager({ type, record, onChange }) {
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState(null);
   const [currentRecord, setCurrentRecord] = useState(record);
+  const [editing, setEditing] = useState(false);
   const lock = useRef(false);
   const paths = useMemo(
     () => [1, 2, 3].map((slot) => currentRecord[`photo_${slot}_path`]).filter(Boolean),
@@ -130,6 +131,20 @@ export default function PhotoManager({ type, record, onChange }) {
           <p className="eyebrow">Ürün görselleri</p>
           <h3 className="h5 mb-0">Fotoğraflar</h3>
         </div>
+        {!editing ? (
+          <button className="btn btn-sm btn-outline-primary" onClick={() => setEditing(true)} type="button">
+            Fotoğrafları Düzenle
+          </button>
+        ) : (
+          <div className="photo-edit-actions">
+            <button className="btn btn-sm btn-outline-secondary" onClick={() => setEditing(false)} type="button">
+              Vazgeç
+            </button>
+            <button className="btn btn-sm btn-primary" onClick={() => setEditing(false)} type="button">
+              Kaydet
+            </button>
+          </div>
+        )}
       </div>
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
@@ -159,7 +174,7 @@ export default function PhotoManager({ type, record, onChange }) {
                   <span aria-hidden="true">+</span>
                 </div>
               )}
-              <div className="photo-actions">
+              {editing && <div className="photo-actions">
                 <label className="btn btn-sm btn-outline-primary mb-0">
                   {path ? "Değiştir" : "Yükle"}
                   <input
@@ -189,7 +204,7 @@ export default function PhotoManager({ type, record, onChange }) {
                     </button>
                   </>
                 )}
-              </div>
+              </div>}
             </article>
           );
         })}

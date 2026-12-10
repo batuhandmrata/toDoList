@@ -210,6 +210,7 @@ export async function createRecord(type, values) {
     ...createRecordPayload(type, values),
     is_completed: false,
     is_archived: false,
+    completed_at: null,
     created_at: timestamp,
     updated_at: timestamp,
   };
@@ -222,6 +223,12 @@ export async function createRecord(type, values) {
     const legacyPayload = { ...payload };
     delete legacyPayload.package_size;
     delete legacyPayload.pallet_info;
+    delete legacyPayload.source_order_id;
+    delete legacyPayload.source_sample_id;
+    delete legacyPayload.photo_1_path;
+    delete legacyPayload.photo_2_path;
+    delete legacyPayload.photo_3_path;
+    delete legacyPayload.main_photo_slot;
     recordResult = await client
       .from(config.table)
       .insert(legacyPayload)
@@ -793,6 +800,106 @@ export async function getPhotoUrls(paths) {
     })
   );
   return urls;
+}
+
+export const ATTACHMENT_CATEGORIES = [
+  "Teknik Çizim",
+  "Montaj Talimatı",
+  "Ürün Görseli",
+  "Müşteri Dokümanı",
+  "Diğer",
+];
+
+export async function loadAttachments(type, recordId) {
+  const { client } = await getAuthenticatedClient();
+  const column = type === "orders" ? "order_id" : "sample_id";
+  return unwrap(
+    client
+      .from("record_attachments")
+      .select("*")
+      .eq(column, recordId)
+      .order("created_at", { ascending: false }),
+    "Teknik dokümanlar yüklenemedi."
+  );
+}
+
+export async function uploadAttachment(type, recordId, file, category) {
+  const { client, session } = await getAuthenticatedClient();
+  const allowedTypes = [
+    "application/pdf",
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+  ];
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error("Yalnızca PDF, JPG, JPEG, PNG veya WebP dosyası yükleyebilirsiniz.");
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    throw new Error("Dosya boyutu 20 MB'tan büyük olamaz.");
+  }
+
+  const extension = file.name.includes(".")
+    ? file.name.split(".").pop().replace(/[^a-z0-9]/gi, "").toLocaleLowerCase("en")
+    : "bin";
+  const storagePath = `${session.user.id}/${type}/${recordId}/${crypto.randomUUID()}.${extension}`;
+  const uploaded = await client.storage
+    .from("mod-display-documents")
+    .upload(storagePath, file, {
+      cacheControl: "3600",
+      contentType: file.type,
+      upsert: false,
+    });
+  if (uploaded.error) {
+    throw new Error(`Dosya yüklenemedi: ${uploaded.error.message}`);
+  }
+
+  const column = type === "orders" ? "order_id" : "sample_id";
+  const payload = {
+    [column]: recordId,
+    file_name: file.name,
+    storage_path: storagePath,
+    mime_type: file.type,
+    file_size: file.size,
+    category: ATTACHMENT_CATEGORIES.includes(category) ? category : "Diğer",
+    created_by: session.user.id,
+  };
+
+  const inserted = await client
+    .from("record_attachments")
+    .insert(payload)
+    .select("*")
+    .single();
+  if (inserted.error) {
+    await client.storage.from("mod-display-documents").remove([storagePath]);
+    throw getDatabaseError(inserted.error, "Dosya kaydı oluşturulamadı.");
+  }
+  return inserted.data;
+}
+
+export async function getAttachmentUrl(storagePath) {
+  const { client } = await getAuthenticatedClient();
+  const signed = await client.storage
+    .from("mod-display-documents")
+    .createSignedUrl(storagePath, 3600);
+  if (signed.error) throw new Error(`Dosya adresi alınamadı: ${signed.error.message}`);
+  return signed.data.signedUrl;
+}
+
+export async function deleteAttachment(attachment) {
+  const { client } = await getAuthenticatedClient();
+  const removed = await client.storage
+    .from("mod-display-documents")
+    .remove([attachment.storage_path]);
+  if (removed.error) {
+    throw new Error(`Dosya Storage'dan silinemedi: ${removed.error.message}`);
+  }
+  await unwrap(
+    client
+      .from("record_attachments")
+      .delete()
+      .eq("id", attachment.id),
+    "Dosya kaydı silinemedi."
+  );
 }
 
 export async function deleteRecord(type, recordId) {
