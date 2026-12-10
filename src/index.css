@@ -168,6 +168,37 @@ textarea {
   gap: 1rem;
 }
 
+.production-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+}
+
+.production-summary-item {
+  min-height: 58px;
+  display: grid;
+  place-items: center;
+  gap: 0.1rem;
+  padding: 0.45rem;
+  border: 1px solid #dde5ec;
+  border-radius: 0.55rem;
+  background: #fff;
+  color: #64758a;
+  font-size: 0.64rem;
+  text-align: center;
+}
+
+.production-summary-item strong {
+  color: #26394b;
+  font-size: 1.1rem;
+}
+
+.production-summary-item.is-active {
+  border-color: #ed7a32;
+  background: #fff7f1;
+}
+
 .summary-card {
   min-height: 118px;
   display: flex;
@@ -697,6 +728,28 @@ textarea {
 
 .record-modal-header h2 {
   color: var(--ink);
+}
+
+.record-form-modal {
+  display: flex;
+  flex-direction: column;
+}
+
+.record-form-modal .record-modal-header,
+.record-form-modal > .alert {
+  order: 0;
+}
+
+.record-form-modal > form {
+  order: 1;
+}
+
+.record-form-modal .record-form-photos {
+  order: 2;
+}
+
+.record-form-modal .record-form-materials {
+  order: 3;
 }
 
 .record-form-grid {
@@ -1288,8 +1341,31 @@ textarea {
   font-size: 0.78rem;
 }
 
+.material-supply-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin: 0.75rem 0;
+}
+
+.material-supply-summary span {
+  padding: 0.65rem;
+  border: 1px solid #e3e9ef;
+  border-radius: 0.55rem;
+  background: #f8fafb;
+  color: #64758a;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.material-supply-summary strong {
+  display: block;
+  color: #26394b;
+  font-size: 1.15rem;
+}
+
 .material-grid {
-  min-width: 680px;
+  min-width: 920px;
   margin-top: 1rem;
   overflow: hidden;
   border: 1px solid #e5eaef;
@@ -1379,7 +1455,7 @@ textarea {
 .material-grid-header,
 .material-grid-row {
   display: grid;
-  grid-template-columns: 42px minmax(150px, 1.4fr) minmax(130px, 1fr) minmax(130px, 1fr) 80px 62px;
+  grid-template-columns: 42px minmax(150px, 1.4fr) minmax(130px, 1fr) minmax(130px, 1fr) 80px 62px 110px 110px;
   align-items: center;
   gap: 0.55rem;
   padding: 0.6rem;
@@ -1400,6 +1476,21 @@ textarea {
 .material-grid-row .form-control {
   min-width: 0;
   font-size: 0.82rem;
+}
+
+.supply-check {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  color: #526579;
+  font-size: 0.62rem;
+  cursor: pointer;
+}
+
+.supply-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: #ed7a32;
 }
 
 .production-status-card {
@@ -1590,6 +1681,12 @@ textarea {
 }
 
 @media (max-width: 640px) {
+  .production-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .material-supply-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .attachment-toolbar {
     align-items: stretch;
     flex-direction: column;

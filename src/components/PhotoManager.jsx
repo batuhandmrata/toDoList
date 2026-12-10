@@ -39,6 +39,45 @@ export default function PhotoManager({ type, record, onChange }) {
     };
   }, [paths]);
 
+  useEffect(() => {
+    if (!preview) return undefined;
+    function handleKey(event) {
+      if (event.key === "Escape") setPreview(null);
+      if (event.key === "ArrowLeft" && preview.photos.length > 1) {
+        setPreview((current) => ({
+          ...current,
+          index: (current.index - 1 + current.photos.length) % current.photos.length,
+        }));
+      }
+      if (event.key === "ArrowRight" && preview.photos.length > 1) {
+        setPreview((current) => ({
+          ...current,
+          index: (current.index + 1) % current.photos.length,
+        }));
+      }
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [preview]);
+
+  function openGallery(slot) {
+    const slots = [1, 2, 3].filter((item) => currentRecord[`photo_${item}_path`] && photoUrls[currentRecord[`photo_${item}_path`]]);
+    const mainSlot = slots.includes(currentRecord.main_photo_slot)
+      ? currentRecord.main_photo_slot
+      : slots[0];
+    const ordered = mainSlot
+      ? [mainSlot, ...slots.filter((item) => item !== mainSlot)]
+      : slots;
+    const index = Math.max(0, ordered.indexOf(slot));
+    setPreview({
+      photos: ordered.map((item) => ({
+        slot: item,
+        url: photoUrls[currentRecord[`photo_${item}_path`]],
+      })),
+      index,
+    });
+  }
+
   async function handleFile(slot, event) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -164,7 +203,7 @@ export default function PhotoManager({ type, record, onChange }) {
               {url ? (
                 <button
                   className="photo-preview-button"
-                  onClick={() => setPreview(url)}
+                  onClick={() => openGallery(slot)}
                   type="button"
                 >
                   <img alt={`Fotoğraf ${slot}`} src={url} />
@@ -218,14 +257,56 @@ export default function PhotoManager({ type, record, onChange }) {
           }}
           role="presentation"
         >
-          <section className="lightbox" role="dialog" aria-modal="true">
+          <section className="lightbox record-photo-lightbox" role="dialog" aria-modal="true">
             <button
               aria-label="Büyük fotoğrafı kapat"
               className="btn-close"
               onClick={() => setPreview(null)}
               type="button"
             />
-            <img alt="Büyük fotoğraf" src={preview} />
+            <div className="record-photo-lightbox-title">
+              <strong>{currentRecord.customer}</strong>
+              <span>{preview.index + 1} / {preview.photos.length}</span>
+            </div>
+            <div className="record-photo-lightbox-stage">
+              {preview.photos.length > 1 && (
+                <button
+                  aria-label="Önceki fotoğraf"
+                  className="gallery-nav gallery-nav-prev"
+                  onClick={() => setPreview((current) => ({
+                    ...current,
+                    index: (current.index - 1 + current.photos.length) % current.photos.length,
+                  }))}
+                  type="button"
+                >‹</button>
+              )}
+              <img alt="Büyük fotoğraf" src={preview.photos[preview.index].url} />
+              {preview.photos.length > 1 && (
+                <button
+                  aria-label="Sonraki fotoğraf"
+                  className="gallery-nav gallery-nav-next"
+                  onClick={() => setPreview((current) => ({
+                    ...current,
+                    index: (current.index + 1) % current.photos.length,
+                  }))}
+                  type="button"
+                >›</button>
+              )}
+            </div>
+            {preview.photos.length > 1 && (
+              <div className="record-photo-thumbnails">
+                {preview.photos.map((photo, index) => (
+                  <button
+                    className={index === preview.index ? "is-active" : ""}
+                    key={photo.slot}
+                    onClick={() => setPreview((current) => ({ ...current, index }))}
+                    type="button"
+                  >
+                    <img alt={`Fotoğraf ${index + 1}`} src={photo.url} />
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       )}

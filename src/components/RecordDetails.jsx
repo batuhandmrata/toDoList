@@ -209,7 +209,7 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
       setProductionNote("");
       setNotice(
         updated.is_completed
-          ? "Üretim tamamlandı ve kayıt arşive taşındı."
+          ? "Üretim tamamlandı olarak işaretlendi."
           : "Üretim bilgisi kaydedildi."
       );
       await refreshLogs();
@@ -302,6 +302,24 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
     );
   }
 
+  function updateSupplyStatus(index, field, checked) {
+    setMaterials((current) =>
+      current.map((row, rowIndex) => {
+        if (rowIndex !== index) return row;
+        if (field === "is_ordered") {
+          return {
+            ...row,
+            is_ordered: checked,
+            is_received: checked ? row.is_received : false,
+          };
+        }
+        return checked && !row.is_ordered
+          ? row
+          : { ...row, is_received: checked };
+      })
+    );
+  }
+
   async function removeMaterialRow(row, index) {
     if (lock.current) return;
     if (!row.id) {
@@ -352,6 +370,8 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
     (total, row) => total + (Number(row.quantity) || 0),
     0
   );
+  const orderedMaterialCount = materials.filter((row) => row.is_ordered).length;
+  const receivedMaterialCount = materials.filter((row) => row.is_received).length;
 
   return (
     <div
@@ -534,6 +554,15 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                 <span><strong>{totalQuantity}</strong> toplam adet</span>
               </div>
             </div>
+            {type === "orders" && (
+              <div className="material-supply-summary" aria-label="Malzeme tedarik özeti">
+                <span><strong>{materials.length}</strong> Toplam kalem</span>
+                <span><strong>{orderedMaterialCount}</strong> Sipariş verilen</span>
+                <span><strong>{receivedMaterialCount}</strong> Teslim alınan</span>
+                <span><strong>{Math.max(0, materials.length - orderedMaterialCount)}</strong> Sipariş verilmesi gereken</span>
+                <span><strong>{Math.max(0, orderedMaterialCount - receivedMaterialCount)}</strong> Beklenen malzeme</span>
+              </div>
+            )}
             <div className="material-section-actions">
               {!materialEditing ? (
                 <>
@@ -560,6 +589,12 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                       <th>Malzeme türü</th>
                       <th>Ölçü</th>
                       <th>Miktar</th>
+                      {type === "orders" && (
+                        <>
+                          <th>Sipariş Verildi</th>
+                          <th>Teslim Alındı</th>
+                        </>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -570,6 +605,12 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                         <td>{row.material_type || "—"}</td>
                         <td>{row.measure || "—"}</td>
                         <td>{row.quantity}</td>
+                        {type === "orders" && (
+                          <>
+                            <td>{row.is_ordered ? "Evet" : "Hayır"}</td>
+                            <td>{row.is_received ? "Evet" : "Hayır"}</td>
+                          </>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -588,6 +629,12 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                     <span>Ölçü</span>
                     <span>Adet</span>
                     <span />
+                    {type === "orders" && (
+                      <>
+                        <span>Sipariş verildi</span>
+                        <span>Teslim alındı</span>
+                      </>
+                    )}
                   </div>
                   {materials.map((row, index) => (
                     <div className="material-grid-row" key={row.id || `new-${index}`}>
@@ -644,6 +691,27 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                         type="number"
                         value={row.quantity}
                       />
+                      {type === "orders" && (
+                        <>
+                          <label className="supply-check" title="Sipariş verildi">
+                            <input
+                              checked={Boolean(row.is_ordered)}
+                              onChange={(event) => updateSupplyStatus(index, "is_ordered", event.target.checked)}
+                              type="checkbox"
+                            />
+                            <span>Sipariş verildi</span>
+                          </label>
+                          <label className="supply-check" title="Malzeme teslim alındı">
+                            <input
+                              checked={Boolean(row.is_received)}
+                              disabled={!row.is_ordered}
+                              onChange={(event) => updateSupplyStatus(index, "is_received", event.target.checked)}
+                              type="checkbox"
+                            />
+                            <span>Teslim alındı</span>
+                          </label>
+                        </>
+                      )}
                       <button
                         aria-label={`${index + 1}. satırı sil`}
                         className="btn btn-sm btn-outline-danger"

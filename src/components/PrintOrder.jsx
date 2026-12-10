@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { getPhotoUrls, RECORD_TYPES } from "../data/records";
+import { getPhotoUrls, loadAttachments, RECORD_TYPES } from "../data/records";
 import { formatDate, formatTimestamp, getTodayInIstanbul } from "../utils/dates";
 
 export default function PrintOrder({ type, record, materials }) {
   const [photoUrls, setPhotoUrls] = useState({});
+  const [attachments, setAttachments] = useState([]);
   const config = RECORD_TYPES[type];
 
   useEffect(() => {
@@ -22,6 +23,18 @@ export default function PrintOrder({ type, record, materials }) {
     });
     return () => { active = false; };
   }, [record]);
+
+  useEffect(() => {
+    let active = true;
+    loadAttachments(type, record.id)
+      .then((items) => {
+        if (active) setAttachments(items);
+      })
+      .catch(() => {
+        if (active) setAttachments([]);
+      });
+    return () => { active = false; };
+  }, [type, record.id]);
 
   const photos = [1, 2, 3]
     .map((slot) => ({
@@ -96,6 +109,12 @@ export default function PrintOrder({ type, record, materials }) {
               <th>Malzeme türü</th>
               <th>Ölçü</th>
               <th>Miktar</th>
+              {type === "orders" && (
+                <>
+                  <th>Sipariş Verildi</th>
+                  <th>Teslim Alındı</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -106,12 +125,31 @@ export default function PrintOrder({ type, record, materials }) {
                 <td>{row.material_type || "—"}</td>
                 <td>{row.measure || "—"}</td>
                 <td>{row.quantity}</td>
+                {type === "orders" && (
+                  <>
+                    <td>{row.is_ordered ? "Evet" : "Hayır"}</td>
+                    <td>{row.is_received ? "Evet" : "Hayır"}</td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
         </table>
         {materials.length === 0 && <p className="print-empty">Malzeme dökümü bulunmuyor.</p>}
       </section>
+
+      {attachments.length > 0 && (
+        <section className="print-order-section">
+          <h2>Teknik Dokümanlar</h2>
+          <ul className="print-attachment-list">
+            {attachments.map((attachment) => (
+              <li key={attachment.id}>
+                {attachment.file_name} · {attachment.category || "Diğer"}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="print-order-section">
         <h2>Açıklamalar</h2>

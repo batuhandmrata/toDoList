@@ -217,7 +217,7 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
           />
         </div>
 
-        <fieldset className="record-form-section">
+        <fieldset className="record-form-section record-form-materials">
           <legend>Malzeme ihtiyaç tablosu</legend>
           {materials.map((row, index) => (
             <div className="record-material-row" key={row.id || `new-${index}`}>
@@ -265,7 +265,7 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
           </button>
         </fieldset>
 
-        <fieldset className="record-form-section">
+        <fieldset className="record-form-section record-form-photos">
           <legend>Ürün fotoğrafları (en fazla 3)</legend>
           <div className="record-form-photo-grid">
             {[1, 2, 3].map((slot) => (

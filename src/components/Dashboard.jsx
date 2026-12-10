@@ -8,11 +8,12 @@ import {
   deleteRecord,
   getPhotoUrls,
   loadAttachments,
+  PRODUCTION_STATUSES,
 } from "../data/records";
 import RecordDetails from "./RecordDetails";
 import RecordForm from "./RecordForm";
 import RecordTable from "./RecordTable";
-import { getTodayInIstanbul } from "../utils/dates";
+import { getDueInfo, getTodayInIstanbul } from "../utils/dates";
 
 const VIEWS = ["orders", "samples", "archive"];
 const VIEW_LABELS = {
@@ -52,6 +53,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   const [search, setSearch] = useState("");
   const [customerFilter, setCustomerFilter] = useState("");
   const [sortDirection, setSortDirection] = useState("asc");
+  const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [reloadVersion, setReloadVersion] = useState(0);
@@ -184,11 +186,12 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           .includes(normalizedSearch);
       const matchesCustomer =
         !customerFilter || record.customer === customerFilter;
-      return matchesSearch && matchesCustomer;
+      const matchesStatus = !statusFilter || record.status === statusFilter;
+      return matchesSearch && matchesCustomer && matchesStatus;
     });
 
     return sortByDueDate(filtered, sortDirection);
-  }, [view, archiveSubView, records, search, customerFilter, sortDirection]);
+  }, [view, archiveSubView, records, search, customerFilter, statusFilter, sortDirection]);
 
   const customers = useMemo(() => {
     const source =
@@ -316,6 +319,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     setView(nextView);
     setSearch("");
     setCustomerFilter("");
+    setStatusFilter("");
   }
 
   function handleReprocess(type, sourceRecord) {
@@ -441,6 +445,45 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           <RecordCount label="Tamamlanan kayıt" tone="green" value={completedCount} />
         </section>
 
+        {view !== "archive" && (
+          <section aria-label="Üretim durumu özeti" className="production-summary-grid">
+            {PRODUCTION_STATUSES.map((status) => {
+              const count = [...records.orders, ...records.samples]
+                .filter((record) => !record.is_archived && record.status === status)
+                .length;
+              return (
+                <button
+                  className={`production-summary-item${statusFilter === status ? " is-active" : ""}`}
+                  key={status}
+                  onClick={() => setStatusFilter((current) => current === status ? "" : status)}
+                  type="button"
+                >
+                  <strong>{count}</strong>
+                  <span>{status}</span>
+                </button>
+              );
+            })}
+            {(() => {
+              const activeRecords = [...records.orders, ...records.samples]
+                .filter((record) => !record.is_archived && !record.is_completed);
+              const overdueCount = activeRecords.filter((record) =>
+                getDueInfo(record)?.tone === "danger" &&
+                getDueInfo(record)?.label.includes("gecikti")
+              ).length;
+              const approachingCount = activeRecords.filter((record) =>
+                getDueInfo(record)?.tone !== "danger" &&
+                Number.parseInt(getDueInfo(record)?.label || "0", 10) <= 7
+              ).length;
+              return (
+                <>
+                  <div className="production-summary-item"><strong>{overdueCount}</strong><span>Geciken</span></div>
+                  <div className="production-summary-item"><strong>{approachingCount}</strong><span>Termin yaklaşan</span></div>
+                </>
+              );
+            })()}
+          </section>
+        )}
+
         <nav aria-label="Ana menü" className="dashboard-nav">
           {VIEWS.map((item) => (
             <button
@@ -518,6 +561,21 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
                 ))}
               </select>
             </label>
+            {view !== "archive" && (
+              <label className="customer-filter">
+                <span className="visually-hidden">Üretim durumuna göre filtrele</span>
+                <select
+                  className="form-select"
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                  value={statusFilter}
+                >
+                  <option value="">Tüm üretim durumları</option>
+                  {PRODUCTION_STATUSES.map((status) => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <button
               aria-label={`Termin tarihine göre sırala (${sortDirection === "asc" ? "artan" : "azalan"})`}
               className="btn btn-outline-secondary sort-button"

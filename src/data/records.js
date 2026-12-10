@@ -21,6 +21,7 @@ export const PRODUCTION_STATUSES = [
   "Bekliyor",
   "Üretimde",
   "Boyada",
+  "Paketlemede",
   "Sevke Hazır",
   "Sevk Edildi",
   "Üretim Tamamlandı",
@@ -28,7 +29,7 @@ export const PRODUCTION_STATUSES = [
 
 const STATUS_ALIASES = {
   Boyanıyor: "Boyada",
-  Paketlemede: "Üretimde",
+  Paketleme: "Paketlemede",
   Tamamlandı: "Üretim Tamamlandı",
 };
 
@@ -644,6 +645,8 @@ export async function saveMaterialRows(type, recordId, rows) {
     measure: String(row.measure ?? "").trim(),
     quantity: Number(row.quantity),
     sort_order: index + 1,
+    is_ordered: type === "orders" ? Boolean(row.is_ordered) : false,
+    is_received: type === "orders" ? Boolean(row.is_ordered && row.is_received) : false,
   }));
 
   if (cleaned.some((row) =>
@@ -841,6 +844,21 @@ export async function uploadAttachment(type, recordId, file, category) {
     throw new Error("Dosya boyutu 20 MB'tan büyük olamaz.");
   }
 
+  const column = type === "orders" ? "order_id" : "sample_id";
+  const existing = await client
+    .from("record_attachments")
+    .select("id")
+    .eq(column, recordId)
+    .eq("file_name", file.name)
+    .limit(1);
+  if (existing.error) {
+    console.error("Attachment metadata lookup failed", existing.error);
+    throw getDatabaseError(existing.error, "Dosya kayıt bilgileri kontrol edilemedi.");
+  }
+  if (existing.data?.length) {
+    throw new Error("Aynı isimde bir dosya bu kayda zaten eklenmiş.");
+  }
+
   const extension = file.name.includes(".")
     ? file.name.split(".").pop().replace(/[^a-z0-9]/gi, "").toLocaleLowerCase("en")
     : "bin";
@@ -853,10 +871,13 @@ export async function uploadAttachment(type, recordId, file, category) {
       upsert: false,
     });
   if (uploaded.error) {
+    console.error("Attachment upload failed", uploaded.error);
+    if (uploaded.error.statusCode === "404" || uploaded.error.message?.toLocaleLowerCase("tr-TR").includes("bucket")) {
+      throw new Error("Dosya alanı bulunamadı. Yönetici Supabase Storage migration'ını çalıştırmalıdır.");
+    }
     throw new Error(`Dosya yüklenemedi: ${uploaded.error.message}`);
   }
 
-  const column = type === "orders" ? "order_id" : "sample_id";
   const payload = {
     [column]: recordId,
     file_name: file.name,
@@ -873,6 +894,7 @@ export async function uploadAttachment(type, recordId, file, category) {
     .select("*")
     .single();
   if (inserted.error) {
+    console.error("Attachment metadata insert failed", inserted.error);
     await client.storage.from("mod-display-documents").remove([storagePath]);
     throw getDatabaseError(inserted.error, "Dosya kaydı oluşturulamadı.");
   }
