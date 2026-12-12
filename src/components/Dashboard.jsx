@@ -414,7 +414,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
       <header className="app-header">
         <div className="app-header-inner">
           <div className="brand-lockup">
-            <img alt="Mod Display" className="navbar-brand-logo" src="/mod-display-logo.svg" />
+            <img alt="Mod Display" className="navbar-brand-logo" src="/mod-display-logo-light.svg" />
           </div>
           <div className="header-actions">
             <span className="signed-in-label">Oturum açık</span>
