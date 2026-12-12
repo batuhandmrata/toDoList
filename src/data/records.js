@@ -56,11 +56,20 @@ function getDatabaseError(error, fallback) {
   if (error?.code === "42501") {
     return new Error(`${fallback} Oturum yetkisi veya RLS politikası işlemi engelledi.`);
   }
+  if (error?.code === "42P01") {
+    return new Error(`${fallback} record_attachments tablosu mevcut değil. Supabase migration'ı uygulanmalı.`);
+  }
+  if (error?.code === "PGRST205") {
+    return new Error(`${fallback} Supabase bu tabloyu göremiyor. Migration uygulanmalı veya schema cache yenilenmeli.`);
+  }
   if (error?.code === "23503") {
     return new Error(`${fallback} İlişkili kayıt bulunamadı.`);
   }
   if (error?.code === "23514") {
     return new Error(`${fallback} Veritabanı doğrulama kuralı işlemi reddetti.`);
+  }
+  if (error?.code === "23505") {
+    return new Error(`${fallback} Dosya yolu zaten kullanılıyor. Tekrar deneyin.`);
   }
   if (error?.code === "42703" || error?.code === "PGRST204") {
     return new Error(
@@ -837,30 +846,38 @@ export async function uploadAttachment(type, recordId, file, category) {
     "image/png",
     "image/webp",
   ];
-  if (!allowedTypes.includes(file.type)) {
+  const allowedExtensions = ["pdf", "jpg", "jpeg", "png", "webp"];
+  const fileNameExtension = file.name.includes(".")
+    ? file.name.split(".").pop().trim().toLocaleLowerCase("en")
+    : "";
+  if (
+    !allowedTypes.includes(file.type) ||
+    !allowedExtensions.includes(fileNameExtension)
+  ) {
     throw new Error("Yalnızca PDF, JPG, JPEG, PNG veya WebP dosyası yükleyebilirsiniz.");
+  }
+  if (file.size === 0) {
+    throw new Error("Boş dosya yüklenemez.");
   }
   if (file.size > 20 * 1024 * 1024) {
     throw new Error("Dosya boyutu 20 MB'tan büyük olamaz.");
   }
 
   const column = type === "orders" ? "order_id" : "sample_id";
-  const existing = await client
-    .from("record_attachments")
+  const record = await client
+    .from(type === "orders" ? "orders" : "samples")
     .select("id")
-    .eq(column, recordId)
-    .eq("file_name", file.name)
-    .limit(1);
-  if (existing.error) {
-    console.error("Attachment metadata lookup failed", existing.error);
-    throw getDatabaseError(existing.error, "Dosya kayıt bilgileri kontrol edilemedi.");
+    .eq("id", recordId)
+    .maybeSingle();
+  if (record.error) {
+    throw getDatabaseError(record.error, "İlişkili kayıt kontrol edilemedi.");
   }
-  if (existing.data?.length) {
-    throw new Error("Aynı isimde bir dosya bu kayda zaten eklenmiş.");
+  if (!record.data) {
+    throw new Error("Dosyanın ekleneceği kayıt bulunamadı.");
   }
 
   const extension = file.name.includes(".")
-    ? file.name.split(".").pop().replace(/[^a-z0-9]/gi, "").toLocaleLowerCase("en")
+    ? fileNameExtension
     : "bin";
   const storagePath = `${session.user.id}/${type}/${recordId}/${crypto.randomUUID()}.${extension}`;
   const uploaded = await client.storage
@@ -895,7 +912,18 @@ export async function uploadAttachment(type, recordId, file, category) {
     .single();
   if (inserted.error) {
     console.error("Attachment metadata insert failed", inserted.error);
-    await client.storage.from("mod-display-documents").remove([storagePath]);
+    const cleanup = await client.storage
+      .from("mod-display-documents")
+      .remove([storagePath]);
+    if (cleanup.error) {
+      console.error("Orphan attachment cleanup failed", {
+        storagePath,
+        error: cleanup.error,
+      });
+      throw new Error(
+        `Dosya kaydı oluşturulamadı. Yüklenen dosya temizlenemedi: ${inserted.error.message || "bilinmeyen hata"}`
+      );
+    }
     throw getDatabaseError(inserted.error, "Dosya kaydı oluşturulamadı.");
   }
   return inserted.data;
@@ -906,25 +934,43 @@ export async function getAttachmentUrl(storagePath) {
   const signed = await client.storage
     .from("mod-display-documents")
     .createSignedUrl(storagePath, 3600);
-  if (signed.error) throw new Error(`Dosya adresi alınamadı: ${signed.error.message}`);
+  if (signed.error) {
+    throw new Error(`Dosya adresi alınamadı: ${signed.error.message}`);
+  }
+  if (!signed.data?.signedUrl) {
+    throw new Error("Dosya adresi oluşturuldu ancak signed URL alınamadı.");
+  }
   return signed.data.signedUrl;
 }
 
 export async function deleteAttachment(attachment) {
   const { client } = await getAuthenticatedClient();
+  const recordId = attachment.order_id || attachment.sample_id;
+  const recordType = attachment.order_id ? "orders" : "samples";
+  if (!recordId || !attachment.storage_path) {
+    throw new Error("Dosya yoluna ait kayıt bilgileri eksik.");
+  }
+  if (!attachment.storage_path.includes(`/${recordType}/${recordId}/`)) {
+    throw new Error("Bu dosyanın storage yolu beklenen kayıtla eşleşmiyor.");
+  }
   const removed = await client.storage
     .from("mod-display-documents")
     .remove([attachment.storage_path]);
   if (removed.error) {
     throw new Error(`Dosya Storage'dan silinemedi: ${removed.error.message}`);
   }
-  await unwrap(
-    client
-      .from("record_attachments")
-      .delete()
-      .eq("id", attachment.id),
-    "Dosya kaydı silinemedi."
-  );
+  const deleted = await client
+    .from("record_attachments")
+    .delete()
+    .eq("id", attachment.id)
+    .eq("storage_path", attachment.storage_path)
+    .select("id");
+  if (deleted.error) {
+    throw getDatabaseError(deleted.error, "Dosya kaydı silinemedi.");
+  }
+  if (!deleted.data?.length) {
+    throw new Error("Dosya kaydı bulunamadı veya silme yetkiniz yok.");
+  }
 }
 
 export async function deleteRecord(type, recordId) {

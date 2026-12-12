@@ -13,3 +13,14 @@ Migration şunları ekler:
 - authenticated kullanıcılar için RLS politika kontrolleri
 
 Secret/service-role key migration için kullanılmamalıdır.
+
+PDF ve teknik belge ekleri için hedefli migration:
+
+- `20261212165000_attachment_security_and_storage.sql`
+
+Bu migration `record_attachments` şemasını ve private
+`mod-display-documents` bucket'ını doğrular, Storage ve tablo RLS
+politikalarını kullanıcı klasörü ile sınırlar.
+
+Canlı ortamda migration öncesi salt okunur durum sorguları için
+`../attachment_diagnostics.sql` dosyasını Supabase SQL Editor'da çalıştırın.

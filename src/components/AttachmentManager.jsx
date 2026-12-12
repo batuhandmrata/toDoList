@@ -103,14 +103,21 @@ export default function AttachmentManager({ type, recordId }) {
     setError("");
     try {
       const url = await getAttachmentUrl(attachment.storage_path);
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Dosya indirilemedi (HTTP ${response.status}).`);
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
-      link.href = url;
+      link.href = objectUrl;
       link.download = attachment.file_name;
       link.target = "_blank";
       link.rel = "noopener";
       document.body.appendChild(link);
       link.click();
       link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Dosya indirilemedi.");
     }
