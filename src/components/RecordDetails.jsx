@@ -462,6 +462,7 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
   const orderedMaterialCount = materials.filter((row) => row.is_ordered).length;
   const receivedMaterialCount = materials.filter((row) => row.is_received).length;
   const packageInfo = parsePackageInfo(currentRecord.package_size);
+  const palletInfo = parsePalletInfo(currentRecord.pallet_info);
 
   return (
     <div
@@ -666,35 +667,61 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
               </form>
             ) : (
             <>
-            <dl className="record-detail-grid">
-              <div><dt>Müşteri</dt><dd>{currentRecord.customer || "—"}</dd></div>
-              <div><dt>{config.nameLabel}</dt><dd>{currentRecord[config.nameField] || "—"}</dd></div>
-              <div><dt>Adet</dt><dd>{currentRecord.quantity ?? "—"}</dd></div>
-              <div><dt>Renk / RAL</dt><dd>{currentRecord.color_ral || "—"}</dd></div>
-              {type === "orders" && (
-                <div><dt>Sipariş tarihi</dt><dd>{formatDate(currentRecord.order_date)}</dd></div>
-              )}
-              <div><dt>Termin tarihi</dt><dd>{formatDate(currentRecord.due_date)}</dd></div>
-              <div><dt>Koli Ölçüsü</dt><dd>{packageInfo.package_size || "—"}</dd></div>
-              <div><dt>Koli İçi Adet</dt><dd>{packageInfo.package_capacity ? `${packageInfo.package_capacity} adet` : "—"}</dd></div>
-              <div><dt>Kapak</dt><dd>{packageInfo.cover_type || "—"}</dd></div>
-              <div><dt>Kalite</dt><dd>{packageInfo.wave_quality || "—"}</dd></div>
-              <div><dt>Palet Bilgisi</dt><dd>{currentRecord.pallet_info || "—"}</dd></div>
-              <div><dt>Üretim durumu</dt><dd>{currentRecord.status || "—"}</dd></div>
-              <div>
-                <dt>Kayıt işaretleri</dt>
-                <dd>
-                  {currentRecord.is_completed ? "Tamamlandı" : "Tamamlanmadı"} · {currentRecord.is_archived ? "Arşivde" : "Aktif"}
-                </dd>
-              </div>
-              {currentRecord.completed_at && (
-                <div><dt>Tamamlanma tarihi</dt><dd>{formatTimestamp(currentRecord.completed_at)}</dd></div>
-              )}
-              <div className="record-detail-wide">
-                <dt>Genel not</dt>
-                <dd className="record-note">{currentRecord.notes || "Not eklenmemiş."}</dd>
-              </div>
-            </dl>
+            <div className="record-detail-groups">
+              <section className="record-detail-group">
+                <h3>Sipariş Bilgileri</h3>
+                <dl className="record-detail-grid">
+                  <div><dt>Müşteri</dt><dd>{currentRecord.customer || "—"}</dd></div>
+                  <div><dt>{config.nameLabel}</dt><dd>{currentRecord[config.nameField] || "—"}</dd></div>
+                  <div><dt>Adet</dt><dd>{currentRecord.quantity ?? "—"}</dd></div>
+                  <div><dt>Renk / RAL</dt><dd>{currentRecord.color_ral || "—"}</dd></div>
+                  {type === "orders" && (
+                    <div><dt>Sipariş tarihi</dt><dd>{formatDate(currentRecord.order_date)}</dd></div>
+                  )}
+                  <div><dt>Termin tarihi</dt><dd>{formatDate(currentRecord.due_date)}</dd></div>
+                </dl>
+              </section>
+
+              <section className="record-detail-group">
+                <h3>Koli Bilgileri</h3>
+                <dl className="record-detail-grid">
+                  <div><dt>Koli Ölçüsü</dt><dd>{packageInfo.package_size || "—"}</dd></div>
+                  <div><dt>Koli İçi Adet</dt><dd>{packageInfo.package_capacity ? `${packageInfo.package_capacity} adet` : "—"}</dd></div>
+                  <div><dt>Kapak</dt><dd>{packageInfo.cover_type || "—"}</dd></div>
+                  <div><dt>Kalite</dt><dd>{packageInfo.wave_quality || "—"}</dd></div>
+                </dl>
+              </section>
+
+              <section className="record-detail-group">
+                <h3>Palet Bilgileri</h3>
+                <dl className="record-detail-grid">
+                  <div><dt>Palet Tipi</dt><dd>{palletInfo.pallet_size || "—"}</dd></div>
+                  <div><dt>1 Palete Adet</dt><dd>{palletInfo.pallet_capacity ? `${palletInfo.pallet_capacity} adet` : "—"}</dd></div>
+                  <div className="record-detail-wide">
+                    <dt>Gerekli Toplam Palet</dt>
+                    <dd>{getRequiredPalletCount(currentRecord.quantity, palletInfo.pallet_capacity) ?? "—"}</dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section className="record-detail-group">
+                <h3>Üretim ve Kayıt</h3>
+                <dl className="record-detail-grid">
+                  <div><dt>Üretim Durumu</dt><dd>{currentRecord.status || "—"}</dd></div>
+                  <div>
+                    <dt>Kayıt İşaretleri</dt>
+                    <dd>{currentRecord.is_completed ? "Tamamlandı" : "Tamamlanmadı"} · {currentRecord.is_archived ? "Arşivde" : "Aktif"}</dd>
+                  </div>
+                  {currentRecord.completed_at && (
+                    <div className="record-detail-wide"><dt>Tamamlanma Tarihi</dt><dd>{formatTimestamp(currentRecord.completed_at)}</dd></div>
+                  )}
+                  <div className="record-detail-wide">
+                    <dt>Genel Not</dt>
+                    <dd className="record-note">{currentRecord.notes || "Not eklenmemiş."}</dd>
+                  </div>
+                </dl>
+              </section>
+            </div>
 
             <PhotoManager
               onChange={updateRecordFromChild}

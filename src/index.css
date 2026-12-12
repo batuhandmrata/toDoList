@@ -962,6 +962,37 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.record-detail-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.record-detail-group {
+  min-width: 0;
+  border: 1px solid #e4eaf0;
+  border-radius: 0.75rem;
+  background: #fbfcfd;
+  overflow: hidden;
+}
+
+.record-detail-group h3 {
+  margin: 0;
+  padding: 0.72rem 0.85rem;
+  border-bottom: 1px solid #edf1f4;
+  background: #f4f7f9;
+  color: #4a5d70;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.record-detail-group .record-detail-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .record-detail-wide {
   grid-column: 1 / -1;
 }
@@ -1788,6 +1819,9 @@ textarea {
 }
 
 @media (max-width: 640px) {
+  .record-detail-groups {
+    grid-template-columns: 1fr;
+  }
   .pallet-config-grid {
     grid-template-columns: 1fr;
   }
