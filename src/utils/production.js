@@ -1,132 +1,166 @@
-import {
-  getDueInfo,
-  getStageWaitingDays,
-  getTodayInIstanbul,
-} from "./dates.js";
-
-export const PRODUCTION_STAGE_STATUSES = [
+export const PRODUCTION_STATUSES = [
   "Bekliyor",
   "Üretimde",
   "Boyada",
-  "Paketlemede",
-  "Üretim Tamamlandı",
-];
-
-export const SHIPPING_STAGE_STATUSES = [
   "Sevke Hazır",
   "Sevk Edildi",
 ];
 
-export const PRODUCTION_STATUSES = [
-  ...PRODUCTION_STAGE_STATUSES,
-  ...SHIPPING_STAGE_STATUSES,
-];
-
 export const STATUS_ALIASES = {
   Boyanıyor: "Boyada",
-  Paketleme: "Paketlemede",
-  Paketleniyor: "Paketlemede",
-  Paket: "Paketlemede",
-  Tamamlandı: "Üretim Tamamlandı",
+  Paketlemede: "Üretimde",
+  Paketleme: "Üretimde",
+  Paketleniyor: "Üretimde",
+  Paket: "Üretimde",
+  Tamamlandı: "Sevk Edildi",
 };
-
-export function normalizeProductionStatus(record) {
-  if (!record) return record;
-  if (!PRODUCTION_STATUSES.includes(record.status) && STATUS_ALIASES[record.status]) {
-    return { ...record, status: STATUS_ALIASES[record.status] };
-  }
-  return record;
-}
 
 export const STATUS_TONES = {
   Bekliyor: "slate",
   Üretimde: "blue",
   Boyada: "purple",
-  Paketlemede: "amber",
-  "Üretim Tamamlandı": "green",
   "Sevke Hazır": "teal",
-  "Sevk Edildi": "emerald",
+  "Sevk Edildi": "green",
 };
 
 export function getStatusTone(status) {
   return STATUS_TONES[status] || "slate";
 }
 
-export function getActiveUniqueRecords(records = []) {
-  const seen = new Set();
-  return records.filter((record) => {
-    if (!record || record.is_archived || seen.has(record.id)) return false;
-    seen.add(record.id);
-    return true;
-  });
-}
+export function normalizeProductionStatus(record) {
+  if (!record) return record;
 
-export function computeProductionMetrics(records = [], today = getTodayInIstanbul()) {
-  const activeRecords = getActiveUniqueRecords(records);
+  let nextStatus = record.status;
+  if (nextStatus === "Üretim Tamamlandı" || nextStatus === "Tamamlandı") {
+    nextStatus = record.is_completed ? "Sevk Edildi" : "Sevke Hazır";
+  } else if (!PRODUCTION_STATUSES.includes(nextStatus) && STATUS_ALIASES[nextStatus]) {
+    nextStatus = STATUS_ALIASES[nextStatus];
+  }
+
+  const hasChanged = nextStatus !== record.status;
+  if (!hasChanged && record.produced_qty !== undefined) {
+    return record;
+  }
+
   return {
-    total: activeRecords.length,
-    inProduction: activeRecords.filter((item) => item.status === "Üretimde").length,
-    inPaint: activeRecords.filter((item) => item.status === "Boyada").length,
-    inPackaging: activeRecords.filter((item) => item.status === "Paketlemede").length,
-    completed: activeRecords.filter((item) => item.status === "Üretim Tamamlandı").length,
-    readyToShip: activeRecords.filter((item) => item.status === "Sevke Hazır").length,
-    shipped: activeRecords.filter((item) => item.status === "Sevk Edildi").length,
-    overdue: activeRecords.filter((item) => getDueInfo(item, today)?.isOverdue).length,
+    ...record,
+    status: nextStatus || "Bekliyor",
+    produced_qty: Number(record.produced_qty ?? 0),
+    painted_qty: Number(record.painted_qty ?? 0),
+    ready_to_ship_qty: Number(record.ready_to_ship_qty ?? 0),
+    shipped_qty: Number(record.shipped_qty ?? 0),
   };
 }
 
-export function computeStageBottlenecks(
-  records = [],
-  logsByRecordId = {},
-  today = getTodayInIstanbul()
-) {
-  const activeRecords = getActiveUniqueRecords(records);
+export function formatCount(value) {
+  const num = Number(value ?? 0);
+  if (!Number.isFinite(num)) return "0";
+  return new Intl.NumberFormat("tr-TR").format(num);
+}
 
-  const stageSummaries = PRODUCTION_STATUSES.map((stage) => {
-    const stageItems = activeRecords.filter(
-      (item) => (item.status || "Bekliyor") === stage
-    );
-    const stageWaitDays = stageItems.map((item) =>
-      getStageWaitingDays(item, logsByRecordId[item.id] || [], today)
-    );
-    const maxDays = stageWaitDays.length ? Math.max(...stageWaitDays) : 0;
+export function calculateRemainingToShip(orderQty, shippedQty) {
+  const total = Math.max(0, Number(orderQty ?? 0));
+  const shipped = Math.max(0, Number(shippedQty ?? 0));
+  return Math.max(0, total - shipped);
+}
+
+export function calculateTotalShippedFromLogs(logs = []) {
+  return (logs || []).reduce((sum, log) => {
+    if (!log || log.is_deleted || log.action_type !== "shipment") return sum;
+    const qty = Number(log.shipped_qty ?? 0);
+    return Number.isFinite(qty) && qty > 0 ? sum + qty : sum;
+  }, 0);
+}
+
+function parseNonNegativeInt(raw, label) {
+  if (raw === "" || raw === null || raw === undefined) {
+    return { ok: false, error: `${label} alanı boş bırakılamaz.` };
+  }
+  const num = Number(raw);
+  if (!Number.isInteger(num) || num < 0) {
+    return { ok: false, error: `${label} negatif olamaz ve tam sayı olmalıdır.` };
+  }
+  return { ok: true, value: num };
+}
+
+export function validateStageQuantities({
+  orderQty,
+  producedQty,
+  paintedQty,
+  readyToShipQty,
+  shippedQty = 0,
+}) {
+  const totalOrder = Number(orderQty ?? 0);
+  const totalShipped = Number(shippedQty ?? 0);
+
+  const pRes = parseNonNegativeInt(producedQty, "Üretildi");
+  if (!pRes.ok) return pRes;
+  const bRes = parseNonNegativeInt(paintedQty, "Boyandı");
+  if (!bRes.ok) return bRes;
+  const rRes = parseNonNegativeInt(readyToShipQty, "Sevke hazır");
+  if (!rRes.ok) return rRes;
+
+  const produced = pRes.value;
+  const painted = bRes.value;
+  const readyToShip = rRes.value;
+
+  if (produced > totalOrder) {
     return {
-      stage,
-      count: stageItems.length,
-      maxDays,
+      ok: false,
+      error: `Üretilen miktar (${formatCount(produced)}), sipariş miktarını (${formatCount(totalOrder)}) geçemez.`,
     };
-  });
-
-  const waitingRecords = activeRecords
-    .filter(
-      (item) =>
-        item.status !== "Üretim Tamamlandı" &&
-        item.status !== "Sevk Edildi" &&
-        !(item.is_completed && item.status !== "Sevke Hazır")
-    )
-    .map((item) => ({
-      item,
-      days: getStageWaitingDays(item, logsByRecordId[item.id] || [], today),
-    }))
-    .sort((left, right) => {
-      if (right.days !== left.days) return right.days - left.days;
-      if (!left.item.due_date && !right.item.due_date) return 0;
-      if (!left.item.due_date) return 1;
-      if (!right.item.due_date) return -1;
-      return String(left.item.due_date).localeCompare(String(right.item.due_date));
-    });
+  }
+  if (painted > produced) {
+    return {
+      ok: false,
+      error: `Boyanan miktar (${formatCount(painted)}), üretilen miktarı (${formatCount(produced)}) geçemez.`,
+    };
+  }
+  if (totalShipped > readyToShip) {
+    return {
+      ok: false,
+      error: `Sevke hazır miktar (${formatCount(readyToShip)}), toplam sevk edilen miktardan (${formatCount(totalShipped)}) küçük olamaz.`,
+    };
+  }
 
   return {
-    activeCount: activeRecords.length,
-    stageSummaries,
-    waitingRecords,
+    ok: true,
+    values: {
+      producedQty: produced,
+      paintedQty: painted,
+      readyToShipQty: readyToShip,
+    },
   };
 }
 
-export function computeDeliveryRisks(records = [], today = getTodayInIstanbul()) {
-  const activeRecords = getActiveUniqueRecords(records);
-  return activeRecords
-    .map((item) => ({ item, due: getDueInfo(item, today) }))
-    .filter(({ due }) => Boolean(due))
-    .sort((left, right) => left.due.daysRemaining - right.due.daysRemaining);
+export function validateNewShipment({
+  orderQty,
+  readyToShipQty,
+  totalShippedQty = 0,
+  shipmentQty,
+}) {
+  const num = Number(shipmentQty);
+  if (!Number.isInteger(num) || num <= 0) {
+    return { ok: false, error: "Sevk edilen adet 0'dan büyük bir tam sayı olmalıdır." };
+  }
+
+  const totalOrder = Number(orderQty ?? 0);
+  const ready = Number(readyToShipQty ?? 0);
+  const shipped = Number(totalShippedQty ?? 0);
+  const nextTotal = shipped + num;
+
+  if (nextTotal > ready) {
+    return {
+      ok: false,
+      error: `Toplam sevk edilen (${formatCount(nextTotal)}), sevke hazır miktarı (${formatCount(ready)}) geçemez.`,
+    };
+  }
+  if (nextTotal > totalOrder) {
+    return {
+      ok: false,
+      error: `Toplam sevk edilen (${formatCount(nextTotal)}), sipariş miktarını (${formatCount(totalOrder)}) geçemez.`,
+    };
+  }
+
+  return { ok: true, shipmentQty: num, nextTotal };
 }

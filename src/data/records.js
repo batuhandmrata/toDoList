@@ -1,16 +1,12 @@
 import { supabase, supabaseConfigError } from "../supabaseClient";
 import {
   normalizeProductionStatus,
-  PRODUCTION_STAGE_STATUSES,
   PRODUCTION_STATUSES,
-  SHIPPING_STAGE_STATUSES,
 } from "../utils/production";
 
 export {
   normalizeProductionStatus,
-  PRODUCTION_STAGE_STATUSES,
   PRODUCTION_STATUSES,
-  SHIPPING_STAGE_STATUSES,
 };
 
 export const RECORD_TYPES = {
@@ -366,6 +362,12 @@ export async function updateRecord(type, id, values) {
       .single();
   }
   if (recordResult.error) {
+    if (
+      recordResult.error.code === "23514" &&
+      recordResult.error.message?.includes("orders_production_qty_check")
+    ) {
+      throw new Error("Sipariş miktarı mevcut üretilen veya sevk edilen miktardan küçük olamaz.");
+    }
     throw getDatabaseError(recordResult.error, `${config.label} güncellenemedi.`);
   }
   let record = recordResult.data;
@@ -447,113 +449,103 @@ export async function updateRecordFlags(type, id, flags) {
   return normalizeProductionStatus(record);
 }
 
-export async function updateProductionStatus(type, id, status, note, currentRecord) {
-  const { client, session } = await getAuthenticatedClient();
+function handleRpcError(error, fallback) {
+  console.error("Supabase RPC error:", {
+    code: error?.code,
+    message: error?.message,
+    details: error?.details,
+    hint: error?.hint,
+  });
+  if (error?.code === "23514") {
+    return new Error(error.message || `${fallback} Veritabanı doğrulama kuralı reddetti.`);
+  }
+  if (error?.code === "PGRST202") {
+    return new Error(
+      `${fallback} Gerekli veritabanı fonksiyonu bulunamadı. Supabase'de 20261212193000_simple_production_quantities.sql migration dosyasını çalıştırın.`
+    );
+  }
+  return getDatabaseError(error, fallback);
+}
+
+export async function updateRecordStatus(type, id, status) {
+  const { client } = await getAuthenticatedClient();
   if (!PRODUCTION_STATUSES.includes(status)) {
-    throw new Error("Geçersiz üretim aşaması.");
+    throw new Error("Geçersiz üretim durumu.");
   }
 
-  const cleanNote = String(note ?? "").trim();
-  const currentStatus = currentRecord?.status || "Bekliyor";
-  if (currentStatus === status && !cleanNote) {
-    throw new Error("Durum değişmedi ve işlem notu boş.");
-  }
-
-  const rpcResult = await client.rpc("update_production_status", {
+  const rpcResult = await client.rpc("update_record_status", {
     p_type: type,
     p_record_id: id,
     p_status: status,
-    p_note: cleanNote,
-    p_author_id: session.user.id,
   });
 
   if (rpcResult.error) {
-    console.error("Production status RPC failed:", {
-      code: rpcResult.error.code,
-      message: rpcResult.error.message,
-      details: rpcResult.error.details,
-      hint: rpcResult.error.hint,
-      type,
-      id,
-      status,
-    });
-    if (rpcResult.error.code === "23514") {
-      throw new Error(
-        `Üretim durumu güncellenemedi. Veritabanı doğrulama kuralı reddetti (${rpcResult.error.code}): ${rpcResult.error.message}`
-      );
-    }
-    if (rpcResult.error.code === "PGRST202") {
-      throw new Error(
-        "Üretim durumu fonksiyonu uygulanmamış. Yeni Supabase migration dosyasını (20261212190000_production_status_atomic.sql) çalıştırın."
-      );
-    }
-    throw getDatabaseError(rpcResult.error, "Üretim durumu güncellenemedi.");
+    throw handleRpcError(rpcResult.error, "Üretim durumu güncellenemedi.");
   }
-
   if (!rpcResult.data) {
     throw new Error("Üretim durumu güncellendi ancak kayıt bilgisi alınamadı.");
   }
   return normalizeProductionStatus(rpcResult.data);
 }
 
-export async function loadProductionLogsBatch(type, recordIds) {
-  if (!recordIds?.length) return {};
+export async function updateOrderStageQuantities(
+  orderId,
+  { producedQty, paintedQty, readyToShipQty }
+) {
   const { client } = await getAuthenticatedClient();
-  getRecordConfig(type);
-  const foreignKey = type === "orders" ? "order_id" : "sample_id";
-
-  let result = await client
-    .from("production_logs")
-    .select("*")
-    .in(foreignKey, recordIds)
-    .order("created_at", { ascending: false })
-    .or("is_deleted.is.false,is_deleted.is.null");
-
-  if (result.error && ["42703", "PGRST204"].includes(result.error.code)) {
-    result = await client
-      .from("production_logs")
-      .select("*")
-      .in(foreignKey, recordIds)
-      .order("created_at", { ascending: false });
-  }
-
-  if (result.error) {
-    console.error("Production logs batch load failed:", {
-      code: result.error.code,
-      message: result.error.message,
-      type,
-    });
-    return {};
-  }
-
-  const grouped = {};
-  for (const log of result.data || []) {
-    const key = log[foreignKey];
-    if (!grouped[key]) grouped[key] = [];
-    grouped[key].push(log);
-  }
-  return grouped;
-}
-
-export async function loadProductionDashboard(type, preloadedRecords = null) {
-  const records = preloadedRecords || (await loadRecords());
-  const seen = new Set();
-  const activeRecords = (records[type] || []).filter((record) => {
-    if (!record || record.is_archived || seen.has(record.id)) return false;
-    seen.add(record.id);
-    return true;
+  const rpcResult = await client.rpc("update_order_stage_quantities", {
+    p_order_id: orderId,
+    p_produced_qty: producedQty,
+    p_painted_qty: paintedQty,
+    p_ready_to_ship_qty: readyToShipQty,
   });
 
-  const logsByRecordId = await loadProductionLogsBatch(
-    type,
-    activeRecords.map((record) => record.id)
-  );
+  if (rpcResult.error) {
+    throw handleRpcError(rpcResult.error, "Aşama adetleri güncellenemedi.");
+  }
+  if (!rpcResult.data) {
+    throw new Error("Aşama adetleri güncellendi ancak kayıt bilgisi alınamadı.");
+  }
+  return normalizeProductionStatus(rpcResult.data);
+}
 
+export async function addOrderShipment(
+  orderId,
+  { shippedQty, shippedAt, note }
+) {
+  const { client } = await getAuthenticatedClient();
+  const rpcResult = await client.rpc("add_order_shipment", {
+    p_order_id: orderId,
+    p_shipped_qty: shippedQty,
+    p_shipped_at: shippedAt || null,
+    p_note: String(note ?? "").trim(),
+  });
+
+  if (rpcResult.error) {
+    throw handleRpcError(rpcResult.error, "Sevkiyat kaydı eklenemedi.");
+  }
+  if (!rpcResult.data?.order) {
+    throw new Error("Sevkiyat kaydedildi ancak sipariş bilgisi alınamadı.");
+  }
   return {
-    type,
-    records: activeRecords,
-    logsByRecordId,
+    order: normalizeProductionStatus(rpcResult.data.order),
+    shipment: rpcResult.data.shipment,
   };
+}
+
+export async function softDeleteOrderShipment(logId) {
+  const { client } = await getAuthenticatedClient();
+  const rpcResult = await client.rpc("soft_delete_order_shipment", {
+    p_log_id: logId,
+  });
+
+  if (rpcResult.error) {
+    throw handleRpcError(rpcResult.error, "Sevkiyat kaydı silinemedi.");
+  }
+  if (!rpcResult.data) {
+    throw new Error("Sevkiyat silindi ancak sipariş bilgisi alınamadı.");
+  }
+  return normalizeProductionStatus(rpcResult.data);
 }
 
 export async function loadProductionLogs(type, recordId) {
@@ -588,11 +580,12 @@ export async function createProductionLog(type, recordId, description, authorId)
   if (!text) throw new Error("Üretim geçmişi açıklaması boş olamaz.");
   if (!authorId) throw new Error("Oturum açmış kullanıcının kimliği bulunamadı.");
   const payload = {
-      [foreignKey]: recordId,
-      description: text,
-      author_id: authorId,
-      created_at: new Date().toISOString(),
-      is_deleted: false,
+    [foreignKey]: recordId,
+    description: text,
+    author_id: authorId,
+    created_at: new Date().toISOString(),
+    is_deleted: false,
+    action_type: "note",
   };
   const withSoftDelete = await client
     .from("production_logs")
@@ -602,6 +595,7 @@ export async function createProductionLog(type, recordId, description, authorId)
   if (!withSoftDelete.error) return withSoftDelete.data;
   if (["42703", "PGRST204"].includes(withSoftDelete.error.code)) {
     delete payload.is_deleted;
+    delete payload.action_type;
     return unwrap(
       client.from("production_logs").insert(payload).select("*").single(),
       "Üretim kaydı eklenemedi."

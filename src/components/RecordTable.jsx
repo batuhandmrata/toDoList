@@ -109,7 +109,7 @@ function RecordBadges({ record }) {
         <span className="status-badge status-badge-archive">ARŞİV</span>
       ) : (
         <>
-          <span className={`status-badge stage-pill-${statusTone}`}>{statusLabel}</span>
+          <span className={`status-badge status-tone-${statusTone}`}>{statusLabel}</span>
           {record.is_completed && <span className="flag-badge flag-badge-complete">Tamamlandı</span>}
         </>
       )}

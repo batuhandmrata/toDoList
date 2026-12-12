@@ -46,7 +46,6 @@ export function getDueInfo(record, today = getTodayInIstanbul()) {
     !record ||
     record.is_completed ||
     record.is_archived ||
-    record.status === "Üretim Tamamlandı" ||
     record.status === "Sevk Edildi" ||
     !record.due_date
   ) {
@@ -64,77 +63,17 @@ export function getDueInfo(record, today = getTodayInIstanbul()) {
     return {
       label: `${Math.abs(daysRemaining)} gün gecikti`,
       tone: "danger",
-      daysRemaining,
-      isOverdue: true,
     };
   }
   if (daysRemaining === 0) {
-    return {
-      label: "Bugün termin",
-      tone: "warning",
-      daysRemaining,
-      isOverdue: false,
-    };
+    return { label: "Bugün termin", tone: "warning" };
   }
   if (daysRemaining <= 3) {
-    return {
-      label: `${daysRemaining} gün kaldı`,
-      tone: "danger",
-      daysRemaining,
-      isOverdue: false,
-    };
+    return { label: `${daysRemaining} gün kaldı`, tone: "danger" };
   }
   if (daysRemaining <= 6) {
-    return {
-      label: `${daysRemaining} gün kaldı`,
-      tone: "warning",
-      daysRemaining,
-      isOverdue: false,
-    };
+    return { label: `${daysRemaining} gün kaldı`, tone: "warning" };
   }
 
-  return {
-    label: `${daysRemaining} gün kaldı`,
-    tone: "muted",
-    daysRemaining,
-    isOverdue: false,
-  };
-}
-
-export function getDaysSinceInIstanbul(timestamp, today = getTodayInIstanbul()) {
-  if (!timestamp) return 0;
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return 0;
-
-  const enteredDay = getTodayInIstanbul(date);
-  const enteredTime = Date.parse(`${enteredDay}T00:00:00Z`);
-  const todayTime = Date.parse(`${today}T00:00:00Z`);
-  if (Number.isNaN(enteredTime) || Number.isNaN(todayTime)) return 0;
-  return Math.max(0, Math.round((todayTime - enteredTime) / MILLISECONDS_PER_DAY));
-}
-
-export function getStageEnteredAt(record, logs = []) {
-  if (!record) return null;
-  const currentStatus = record.status || "Bekliyor";
-  const sortedLogs = [...(logs || [])]
-    .filter((log) => log && !log.is_deleted && log.created_at)
-    .sort((left, right) => String(right.created_at).localeCompare(String(left.created_at)));
-
-  const transitionLog = sortedLogs.find(
-    (log) => log.status_to === currentStatus && log.status_from !== currentStatus
-  );
-  if (transitionLog?.created_at) {
-    return transitionLog.created_at;
-  }
-
-  if (currentStatus === "Bekliyor") {
-    return record.created_at || record.updated_at || null;
-  }
-
-  return record.updated_at || record.created_at || null;
-}
-
-export function getStageWaitingDays(record, logs = [], today = getTodayInIstanbul()) {
-  const enteredAt = getStageEnteredAt(record, logs);
-  return getDaysSinceInIstanbul(enteredAt, today);
+  return { label: `${daysRemaining} gün kaldı`, tone: "muted" };
 }

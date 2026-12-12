@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createRecord,
-  loadProductionLogsBatch,
   loadRecords,
   RECORD_TYPES,
   updateRecord,
@@ -11,20 +10,15 @@ import {
   loadAttachments,
   PRODUCTION_STATUSES,
 } from "../data/records";
-import {
-  ProductionInsights,
-  ProductionKpiGrid,
-} from "./ProductionOverview";
 import RecordDetails from "./RecordDetails";
 import RecordForm from "./RecordForm";
 import RecordTable from "./RecordTable";
-import { getDueInfo, getTodayInIstanbul } from "../utils/dates";
+import { getTodayInIstanbul } from "../utils/dates";
 
-const VIEWS = ["orders", "samples", "production", "archive"];
+const VIEWS = ["orders", "samples", "archive"];
 const VIEW_LABELS = {
   orders: "Siparişler",
   samples: "Numuneler",
-  production: "Üretim Takibi",
   archive: "Arşiv",
 };
 
@@ -73,11 +67,6 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   const [attachmentCounts, setAttachmentCounts] = useState({});
   const [toasts, setToasts] = useState([]);
   const [archiveSubView, setArchiveSubView] = useState("orders");
-  const [productionScope, setProductionScope] = useState("orders");
-  const [productionLogsByScope, setProductionLogsByScope] = useState({
-    orders: {},
-    samples: {},
-  });
   const mutationLock = useRef(false);
 
   useEffect(() => {
@@ -166,36 +155,6 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     return () => { active = false; };
   }, [records]);
 
-  useEffect(() => {
-    if (view !== "production") return undefined;
-    let active = true;
-    const activeIds = records[productionScope]
-      .filter((record) => !record.is_archived)
-      .map((record) => record.id);
-
-    loadProductionLogsBatch(productionScope, activeIds)
-      .then((grouped) => {
-        if (active) {
-          setProductionLogsByScope((current) => ({
-            ...current,
-            [productionScope]: grouped,
-          }));
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setProductionLogsByScope((current) => ({
-            ...current,
-            [productionScope]: {},
-          }));
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [view, productionScope, records]);
-
   const activeOrders = records.orders.filter(
     (record) => !record.is_archived
   );
@@ -207,7 +166,6 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   ).length;
 
   const filteredItems = useMemo(() => {
-    const sourceType = view === "production" ? productionScope : view;
     const items =
       view === "archive"
         ? [
@@ -215,9 +173,9 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
               .filter((record) => record.is_archived)
               .map((record) => ({ type: archiveSubView, record })),
           ]
-        : records[sourceType]
+        : records[view]
             .filter((record) => !record.is_archived)
-            .map((record) => ({ type: sourceType, record }));
+            .map((record) => ({ type: view, record }));
 
     const normalizedSearch = search.trim().toLocaleLowerCase("tr-TR");
     const filtered = items.filter(({ type, record }) => {
@@ -229,27 +187,23 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
       const matchesCustomer =
         !customerFilter || record.customer === customerFilter;
       const matchesStatus =
-        !statusFilter ||
-        (statusFilter === "__overdue"
-          ? Boolean(getDueInfo(record)?.isOverdue)
-          : (record.status || "Bekliyor") === statusFilter);
+        !statusFilter || record.status === statusFilter;
       return matchesSearch && matchesCustomer && matchesStatus;
     });
 
     return sortByDueDate(filtered, sortDirection);
-  }, [view, archiveSubView, productionScope, records, search, customerFilter, statusFilter, sortDirection]);
+  }, [view, archiveSubView, records, search, customerFilter, statusFilter, sortDirection]);
 
   const customers = useMemo(() => {
-    const sourceType = view === "production" ? productionScope : view;
     const source =
       view === "archive"
         ? records[archiveSubView].filter((record) => record.is_archived)
-        : records[sourceType].filter(
+        : records[view].filter(
             (record) => !record.is_archived
           );
     return [...new Set(source.map((record) => record.customer).filter(Boolean))]
       .sort((left, right) => left.localeCompare(right, "tr"));
-  }, [view, archiveSubView, productionScope, records]);
+  }, [view, archiveSubView, records]);
 
   async function runMutation(action, successMessage, type) {
     if (mutationLock.current) {
@@ -362,15 +316,6 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     }
   }
 
-  function handleProductionFilter(type, status) {
-    setView("production");
-    setProductionScope(type);
-    setSearch("");
-    setCustomerFilter("");
-    setStatusFilter(status);
-    setDetailState(null);
-  }
-
   function handleViewChange(nextView) {
     setView(nextView);
     setSearch("");
@@ -457,11 +402,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   }
 
   const activeTitle =
-    view === "archive"
-      ? "Arşiv kayıtları"
-      : view === "production"
-        ? `${RECORD_TYPES[productionScope].pluralLabel} Üretim Takibi`
-        : RECORD_TYPES[view].pluralLabel;
+    view === "archive" ? "Arşiv kayıtları" : RECORD_TYPES[view].pluralLabel;
 
   return (
     <div className="app-shell">
@@ -540,64 +481,19 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           </div>
         )}
 
-        {view === "production" && (
-          <section className="production-dashboard-panel" aria-label="Üretim yönetim paneli">
-            <ProductionKpiGrid
-              activeFilter={statusFilter}
-              onFilterSelect={(_, nextStatus) =>
-                setStatusFilter((current) =>
-                  nextStatus && current === nextStatus ? "" : nextStatus
-                )
-              }
-              onScopeChange={(nextScope) => {
-                setProductionScope(nextScope);
-                setSearch("");
-                setCustomerFilter("");
-                setStatusFilter("");
-              }}
-              records={records[productionScope]}
-              scopeType={productionScope}
-            />
-            <ProductionInsights
-              logsByRecordId={productionLogsByScope[productionScope] || {}}
-              onFilterSelect={(_, nextStatus) =>
-                setStatusFilter((current) =>
-                  nextStatus && current === nextStatus ? "" : nextStatus
-                )
-              }
-              onOpenRecord={(scope, record) =>
-                setDetailState({ type: scope, record, tab: "production" })
-              }
-              records={records[productionScope]}
-              scopeType={productionScope}
-            />
-          </section>
-        )}
-
         <section aria-labelledby="records-title" className="records-section">
           <div className="records-section-heading">
             <div>
-              <p className="eyebrow">
-                {view === "archive"
-                  ? "Tamamlanan ve arşivlenen"
-                  : view === "production"
-                    ? "Üretim ve sevkiyat izleme"
-                    : "Kayıt yönetimi"}
-              </p>
+              <p className="eyebrow">{view === "archive" ? "Tamamlanan ve arşivlenen" : "Kayıt yönetimi"}</p>
               <h2 id="records-title">{activeTitle}</h2>
             </div>
             {view !== "archive" && (
               <button
                 className="btn btn-primary"
-                onClick={() =>
-                  setFormState({
-                    type: view === "production" ? productionScope : view,
-                    record: null,
-                  })
-                }
+                onClick={() => setFormState({ type: view, record: null })}
                 type="button"
               >
-                <span aria-hidden="true">+</span> Yeni {RECORD_TYPES[view === "production" ? productionScope : view].label.toLocaleLowerCase("tr-TR")}
+                <span aria-hidden="true">+</span> Yeni {RECORD_TYPES[view].label.toLocaleLowerCase("tr-TR")}
               </button>
             )}
           </div>
@@ -639,7 +535,6 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
                   {PRODUCTION_STATUSES.map((status) => (
                     <option key={status} value={status}>{status}</option>
                   ))}
-                  <option value="__overdue">Gecikenler</option>
                 </select>
               </label>
             )}
@@ -700,13 +595,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
               onArchive={handleArchive}
               onComplete={handleComplete}
               onUncomplete={handleUncomplete}
-              onDetails={(type, record) =>
-                setDetailState({
-                  type,
-                  record,
-                  tab: view === "production" ? "production" : "info",
-                })
-              }
+              onDetails={(type, record) => setDetailState({ type, record })}
               onDelete={handleDeleteRequest}
               onRestore={handleRestore}
               photoUrls={photoUrls}
@@ -805,8 +694,6 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
       {detailState && (
         <RecordDetails
           key={`${detailState.type}-${detailState.record.id}`}
-          allRecords={records}
-          initialTab={detailState.tab || "info"}
           onClose={() => setDetailState(null)}
           record={detailState.record}
           type={detailState.type}
@@ -822,12 +709,8 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
               current ? { ...current, record: updated } : current
             );
           }}
-          onSelectRecord={(targetType, targetRecord, tab = "production") =>
-            setDetailState({ type: targetType, record: targetRecord, tab })
-          }
           onReprocess={handleReprocess}
           onConvertToOrder={handleConvertSampleToOrder}
-          onProductionFilter={handleProductionFilter}
         />
       )}
     </div>
