@@ -49,7 +49,7 @@ export default function PrintOrder({ type, record, materials, photoUrls, attachm
               <div><dt>Koli İçi Adet</dt><dd>{packageInfo.package_capacity ? `${packageInfo.package_capacity} adet` : "—"}</dd></div>
               <div><dt>Kapak</dt><dd>{packageInfo.cover_type || "—"}</dd></div>
               <div><dt>Kalite</dt><dd>{packageInfo.wave_quality || "—"}</dd></div>
-              <div><dt>Palet Bilgisi</dt><dd>{record.pallet_info || "—"}</dd></div>
+              <div className="print-pallet-info"><dt>Palet Bilgisi</dt><dd>{record.pallet_info || "—"}</dd></div>
               <div><dt>Üretim durumu</dt><dd>{record.is_archived ? "ARŞİV" : (record.status || "—")}</dd></div>
               {record.completed_at && (
                 <div><dt>Tamamlanma</dt><dd>{formatTimestamp(record.completed_at)}</dd></div>
