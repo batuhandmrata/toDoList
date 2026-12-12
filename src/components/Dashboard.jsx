@@ -447,22 +447,24 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
 
         {view !== "archive" && (
           <section aria-label="Üretim durumu özeti" className="production-summary-grid">
-            {PRODUCTION_STATUSES.map((status) => {
-              const count = [...records.orders, ...records.samples]
-                .filter((record) => !record.is_archived && record.status === status)
-                .length;
-              return (
-                <button
-                  className={`production-summary-item${statusFilter === status ? " is-active" : ""}`}
-                  key={status}
-                  onClick={() => setStatusFilter((current) => current === status ? "" : status)}
-                  type="button"
-                >
-                  <strong>{count}</strong>
-                  <span>{status}</span>
-                </button>
-              );
-            })}
+            {PRODUCTION_STATUSES
+              .filter((status) => status !== "Bekliyor" && status !== "Üretimde")
+              .map((status) => {
+                const count = [...records.orders, ...records.samples]
+                  .filter((record) => !record.is_archived && record.status === status)
+                  .length;
+                return (
+                  <button
+                    className={`production-summary-item${statusFilter === status ? " is-active" : ""}`}
+                    key={status}
+                    onClick={() => setStatusFilter((current) => current === status ? "" : status)}
+                    type="button"
+                  >
+                    <strong>{count}</strong>
+                    <span>{status}</span>
+                  </button>
+                );
+              })}
             {(() => {
               const activeRecords = [...records.orders, ...records.samples]
                 .filter((record) => !record.is_archived && !record.is_completed);
