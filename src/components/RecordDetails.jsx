@@ -5,7 +5,6 @@ import {
   createProductionLog,
   deleteMaterialRow,
   getPhotoUrls,
-  loadAttachments,
   loadMaterials,
   loadProductionLogs,
   PRODUCTION_STATUSES,
@@ -84,7 +83,7 @@ export default function RecordDetails({
   const [materials, setMaterials] = useState([]);
   const [loadingMaterials, setLoadingMaterials] = useState(false);
   const [printing, setPrinting] = useState(false);
-  const [printResources, setPrintResources] = useState({ photoUrls: {}, attachments: [] });
+  const [printPhotoUrls, setPrintPhotoUrls] = useState({});
   const [printError, setPrintError] = useState("");
   const [materialError, setMaterialError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -608,9 +607,8 @@ export default function RecordDetails({
       const paths = [1, 2, 3]
         .map((slot) => currentRecord[`photo_${slot}_path`])
         .filter(Boolean);
-      const [rows, attachments, photoUrls] = await Promise.all([
+      const [rows, photoUrls] = await Promise.all([
         materialEditing ? Promise.resolve(materials) : loadMaterials(type, record.id),
-        loadAttachments(type, record.id),
         getPhotoUrls(paths),
       ]);
       if (paths.some((path) => !photoUrls[path])) {
@@ -624,7 +622,7 @@ export default function RecordDetails({
       })));
       flushSync(() => {
         setMaterials(rows);
-        setPrintResources({ photoUrls, attachments });
+        setPrintPhotoUrls(photoUrls);
       });
       window.print();
     } catch (error) {
@@ -1583,9 +1581,8 @@ export default function RecordDetails({
         )}
       </section>
       <PrintOrder
-        attachments={printResources.attachments}
         materials={materials}
-        photoUrls={printResources.photoUrls}
+        photoUrls={printPhotoUrls}
         record={currentRecord}
         type={type}
       />

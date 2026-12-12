@@ -2,7 +2,7 @@ import { RECORD_TYPES } from "../data/records";
 import { formatDate, formatTimestamp, getTodayInIstanbul } from "../utils/dates";
 import { parsePackageInfo } from "../utils/package";
 
-export default function PrintOrder({ type, record, materials, photoUrls, attachments }) {
+export default function PrintOrder({ type, record, materials, photoUrls }) {
   const config = RECORD_TYPES[type];
   const packageInfo = parsePackageInfo(record.package_size);
 
@@ -20,7 +20,7 @@ export default function PrintOrder({ type, record, materials, photoUrls, attachm
     : photos;
 
   return (
-    <article className="print-order-sheet">
+    <article className={`print-order-sheet${materials.length >= 10 ? " print-order-compact" : ""}`}>
       <div className="print-order-body">
         <header className="print-order-header">
           <img alt="Mod Display" src="/mod-display-logo.svg" />
@@ -49,8 +49,7 @@ export default function PrintOrder({ type, record, materials, photoUrls, attachm
               <div><dt>Koli İçi Adet</dt><dd>{packageInfo.package_capacity ? `${packageInfo.package_capacity} adet` : "—"}</dd></div>
               <div><dt>Kapak</dt><dd>{packageInfo.cover_type || "—"}</dd></div>
               <div><dt>Kalite</dt><dd>{packageInfo.wave_quality || "—"}</dd></div>
-              <div className="print-pallet-info"><dt>Palet Bilgisi</dt><dd>{record.pallet_info || "—"}</dd></div>
-              <div><dt>Üretim durumu</dt><dd>{record.is_archived ? "ARŞİV" : (record.status || "—")}</dd></div>
+              <div className={record.completed_at ? "print-pallet-info" : "print-pallet-info print-pallet-full"}><dt>Palet Bilgisi</dt><dd>{record.pallet_info || "—"}</dd></div>
               {record.completed_at && (
                 <div><dt>Tamamlanma</dt><dd>{formatTimestamp(record.completed_at)}</dd></div>
               )}
@@ -81,12 +80,6 @@ export default function PrintOrder({ type, record, materials, photoUrls, attachm
                   <th>Malzeme türü</th>
                   <th>Ölçü</th>
                   <th>Miktar</th>
-                  {type === "orders" && (
-                    <>
-                      <th>Sipariş Verildi</th>
-                      <th>Teslim Alındı</th>
-                    </>
-                  )}
                 </tr>
               </thead>
               <tbody>
@@ -97,35 +90,16 @@ export default function PrintOrder({ type, record, materials, photoUrls, attachm
                     <td>{row.material_type || "—"}</td>
                     <td>{row.measure || "—"}</td>
                     <td>{row.quantity}</td>
-                    {type === "orders" && (
-                      <>
-                        <td>{row.is_ordered ? "Evet" : "Hayır"}</td>
-                        <td>{row.is_received ? "Evet" : "Hayır"}</td>
-                      </>
-                    )}
                   </tr>
                 ))}
                 {materials.length === 0 && Array.from({ length: 4 }, (_, index) => (
                   <tr className="print-blank-row" key={`blank-${index}`}>
-                    {Array.from({ length: type === "orders" ? 7 : 5 }, (_, cell) => <td key={cell} />)}
+                    {Array.from({ length: 5 }, (_, cell) => <td key={cell} />)}
                   </tr>
                 ))}
               </tbody>
             </table>
           </section>
-
-          {attachments.length > 0 && (
-            <section className="print-order-section">
-              <h2>Teknik Dokümanlar</h2>
-              <ul className="print-attachment-list">
-                {attachments.map((attachment) => (
-                  <li key={attachment.id}>
-                    {attachment.file_name} · {attachment.category || "Diğer"}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
         </div>
 
         <div className="print-order-bottom">
@@ -134,11 +108,6 @@ export default function PrintOrder({ type, record, materials, photoUrls, attachm
             <p className="print-order-notes">{record.notes || ""}</p>
           </section>
 
-          <section className="print-signatures" aria-label="Onay ve imzalar">
-            <div>Hazırlayan</div>
-            <div>Üretim Sorumlusu</div>
-            <div>Kalite Kontrol / Sevkiyat</div>
-          </section>
           <footer>
             <span>Mod Display | Üretim Takip Sistemi</span>
             <span>{formatDate(getTodayInIstanbul())}</span>
