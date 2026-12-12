@@ -725,15 +725,22 @@ export async function updateMaterialSupplyStatus(type, rowId, field, checked) {
     payload.is_ordered = true;
   }
 
-  return unwrap(
-    client
-      .from("order_materials")
-      .update(payload)
-      .eq("id", rowId)
-      .select("*")
-      .single(),
-    "Malzeme tedarik durumu güncellenemedi."
-  );
+  const result = await client
+    .from("order_materials")
+    .update(payload)
+    .eq("id", rowId)
+    .select("*")
+    .single();
+
+  if (result.error) {
+    if (["42703", "PGRST204"].includes(result.error.code)) {
+      throw new Error(
+        "Sipariş verildi ve teslim alındı alanları bulunamadı. Supabase'de 20261212173000_order_material_supply_status.sql migration'ını uygulayın."
+      );
+    }
+    throw getDatabaseError(result.error, "Malzeme tedarik durumu güncellenemedi.");
+  }
+  return result.data;
 }
 
 export async function deleteMaterialRow(type, rowId) {
