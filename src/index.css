@@ -2570,12 +2570,15 @@ textarea {
 @media print {
   @page {
     size: A4;
-    margin: 12mm;
+    margin: 0;
   }
 
+  html,
   body {
+    margin: 0;
     background: #fff;
-    font-size: 10pt;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .app-header,
@@ -2606,96 +2609,146 @@ textarea {
 
   .print-order-sheet {
     display: block;
-    color: #1d2a36;
+    width: 210mm;
+    min-height: 297mm;
+    padding: 15mm;
+    color: #0f172a;
+    font-family: Arial, sans-serif;
+  }
+
+  .print-order-body {
+    display: flex;
+    min-height: 267mm;
+    flex-direction: column;
+    justify-content: space-between;
   }
 
   .print-order-header {
     display: grid;
-    grid-template-columns: 140px 1fr 150px;
+    grid-template-columns: 34mm minmax(0, 1fr) 39mm;
     align-items: center;
-    gap: 1rem;
-    min-height: 60px;
-    padding-bottom: 0.8rem;
+    gap: 5mm;
+    padding-bottom: 4mm;
     border-bottom: 2px solid #ed7a32;
+    break-inside: avoid;
   }
 
   .print-order-header img {
-    width: 140px;
-    height: 38px;
+    width: 34mm;
+    height: auto;
     object-fit: contain;
   }
 
   .print-order-header h1 {
     margin: 0;
-    font-size: 18pt;
-  }
-
-  .print-order-header p {
-    margin: 0.15rem 0 0;
-    color: #ed7a32;
-    font-size: 9pt;
-    font-weight: 800;
+    color: #0f172a;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
   }
 
   .print-order-meta {
     display: grid;
-    gap: 0.35rem;
-    font-size: 8pt;
+    border: 1px solid #e2e8f0;
   }
 
-  .print-order-meta span,
-  .print-order-section dl div {
+  .print-order-meta span {
     display: grid;
+    gap: 1mm;
+    padding: 2mm 2.5mm;
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .print-order-meta span + span {
+    border-top: 1px solid #e2e8f0;
   }
 
   .print-order-meta b,
   .print-order-section dt {
-    color: #6a7886;
+    color: #64748b;
+    font-size: 9px;
+    font-weight: 500;
+    line-height: 1.25;
+    text-transform: uppercase;
+  }
+
+  .print-order-sections {
+    padding-top: 1mm;
   }
 
   .print-order-section {
     break-inside: avoid;
-    margin-top: 0.75rem;
+    margin-top: 3mm;
+    border: 1px solid #e2e8f0;
   }
 
   .print-order-section h2 {
-    margin: 0 0 0.35rem;
-    padding-bottom: 0.25rem;
-    border-bottom: 1px solid #ccd4dc;
-    font-size: 11pt;
+    margin: 0;
+    padding: 2mm 3mm;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 700;
+    break-after: avoid;
   }
 
   .print-order-section dl {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.45rem 1rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin: 0;
+  }
+
+  .print-order-section dl div {
+    display: grid;
+    align-content: start;
+    gap: 1mm;
+    min-width: 0;
+    min-height: 13mm;
+    padding: 2.5mm 3mm;
+    border-right: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    overflow-wrap: anywhere;
   }
 
   .print-order-section dd {
     margin: 0;
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .print-order-highlight {
+    background: #fff7ed;
   }
 
   .print-order-photos {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.5rem;
+    grid-template-columns: repeat(var(--photo-count), minmax(0, 1fr));
+    gap: 3mm;
+    padding: 3mm;
   }
 
   .print-order-photos figure {
-    height: 150px;
     margin: 0;
+    min-width: 0;
   }
 
   .print-order-photos img {
+    display: block;
     width: 100%;
-    height: 125px;
+    height: 29mm;
     object-fit: contain;
-    border: 1px solid #dde4ea;
+    border: 1px solid #cbd5e1;
   }
 
   .print-order-photos figcaption {
-    font-size: 8pt;
+    padding-top: 1mm;
+    color: #64748b;
+    font-size: 9px;
     text-align: center;
   }
 
@@ -2706,13 +2759,34 @@ textarea {
   .print-material-section table {
     width: 100%;
     border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .print-material-section thead {
+    display: table-header-group;
   }
 
   .print-material-section th,
   .print-material-section td {
-    padding: 0.38rem;
-    border: 1px solid #dce3e8;
-    font-size: 8.5pt;
+    padding: 2mm;
+    border: 1px solid #cbd5e1;
+    font-size: 10px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .print-material-section th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+  }
+
+  .print-material-section th:first-child {
+    width: 10mm;
+  }
+
+  .print-blank-row {
+    height: 8mm;
   }
 
   .print-material-section tr {
@@ -2720,16 +2794,56 @@ textarea {
   }
 
   .print-order-notes {
-    min-height: 32px;
+    min-height: 20mm;
+    margin: 0;
+    padding: 3mm;
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .print-order-bottom {
+    padding-top: 3mm;
+    break-inside: avoid;
+  }
+
+  .print-signatures {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 3mm;
+    border: 1px solid #cbd5e1;
+    break-inside: avoid;
+  }
+
+  .print-signatures div {
+    min-height: 20mm;
+    padding: 2mm;
+    color: #475569;
+    font-size: 10px;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .print-signatures div + div {
+    border-left: 1px solid #cbd5e1;
+  }
+
+  .print-attachment-list {
+    margin: 0;
+    padding: 2mm 3mm 2mm 7mm;
+    font-size: 10px;
+    overflow-wrap: anywhere;
   }
 
   .print-order-sheet footer {
     display: flex;
     justify-content: space-between;
-    margin-top: 0.8rem;
-    padding-top: 0.35rem;
-    border-top: 1px solid #ccd4dc;
-    font-size: 8pt;
+    margin-top: 3mm;
+    padding-top: 2mm;
+    border-top: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: 9px;
   }
 
   .record-modal-header,

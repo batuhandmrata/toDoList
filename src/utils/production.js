@@ -6,6 +6,11 @@ export const PRODUCTION_STATUSES = [
   "Sevk Edildi",
 ];
 
+export const SAMPLE_STATUSES = [
+  "Bekliyor", "Üretimde", "Boyada", "Paketlemede",
+  "Üretim Tamamlandı", "Sevke Hazır", "Sevk Edildi",
+];
+
 export const STATUS_ALIASES = {
   Boyanıyor: "Boyada",
   Paketlemede: "Üretimde",
@@ -19,6 +24,8 @@ export const STATUS_TONES = {
   Bekliyor: "slate",
   Üretimde: "blue",
   Boyada: "purple",
+  Paketlemede: "blue",
+  "Üretim Tamamlandı": "green",
   "Sevke Hazır": "teal",
   "Sevk Edildi": "green",
 };
@@ -27,11 +34,15 @@ export function getStatusTone(status) {
   return STATUS_TONES[status] || "slate";
 }
 
-export function normalizeProductionStatus(record) {
+export function normalizeProductionStatus(record, type = "orders") {
   if (!record) return record;
 
   let nextStatus = record.status;
-  if (nextStatus === "Üretim Tamamlandı" || nextStatus === "Tamamlandı") {
+  if (type === "samples") {
+    if (nextStatus === "Boyanıyor") nextStatus = "Boyada";
+    if (["Paketleme", "Paketleniyor", "Paket"].includes(nextStatus)) nextStatus = "Paketlemede";
+    if (nextStatus === "Tamamlandı") nextStatus = "Üretim Tamamlandı";
+  } else if (nextStatus === "Üretim Tamamlandı" || nextStatus === "Tamamlandı") {
     nextStatus = record.is_completed ? "Sevk Edildi" : "Sevke Hazır";
   } else if (!PRODUCTION_STATUSES.includes(nextStatus) && STATUS_ALIASES[nextStatus]) {
     nextStatus = STATUS_ALIASES[nextStatus];
@@ -114,6 +125,12 @@ export function validateStageQuantities({
     return {
       ok: false,
       error: `Boyanan miktar (${formatCount(painted)}), üretilen miktarı (${formatCount(produced)}) geçemez.`,
+    };
+  }
+  if (readyToShip > painted) {
+    return {
+      ok: false,
+      error: `Sevke hazır miktar (${formatCount(readyToShip)}), boyanan miktarı (${formatCount(painted)}) geçemez.`,
     };
   }
   if (totalShipped > readyToShip) {

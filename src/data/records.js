@@ -2,11 +2,13 @@ import { supabase, supabaseConfigError } from "../supabaseClient";
 import {
   normalizeProductionStatus,
   PRODUCTION_STATUSES,
+  SAMPLE_STATUSES,
 } from "../utils/production";
 
 export {
   normalizeProductionStatus,
   PRODUCTION_STATUSES,
+  SAMPLE_STATUSES,
 };
 
 export const RECORD_TYPES = {
@@ -65,6 +67,9 @@ function getDatabaseError(error, fallback) {
     return new Error(`${fallback} İlişkili kayıt bulunamadı.`);
   }
   if (error?.code === "23514") {
+    if (error.message && !error.message.includes("check constraint")) {
+      return new Error(`${fallback} ${error.message}`);
+    }
     return new Error(`${fallback} Veritabanı doğrulama kuralı işlemi reddetti.`);
   }
   if (error?.code === "23505") {
@@ -153,8 +158,8 @@ export async function loadRecords() {
   ]);
 
   return {
-    orders: orders.map(normalizeProductionStatus),
-    samples: samples.map(normalizeProductionStatus),
+    orders: orders.map((record) => normalizeProductionStatus(record, "orders")),
+    samples: samples.map((record) => normalizeProductionStatus(record, "samples")),
   };
 }
 
@@ -331,7 +336,7 @@ export async function createRecord(type, values) {
     await client.from(config.table).delete().eq("id", record.id);
     throw error;
   }
-  return normalizeProductionStatus(record);
+  return normalizeProductionStatus(record, type);
 }
 
 export async function updateRecord(type, id, values) {
@@ -399,7 +404,7 @@ export async function updateRecord(type, id, values) {
       record = photoResult.data;
     }
   }
-  return normalizeProductionStatus(record);
+  return normalizeProductionStatus(record, type);
 }
 
 export async function updateRecordFlags(type, id, flags) {
@@ -446,7 +451,7 @@ export async function updateRecordFlags(type, id, flags) {
     throw getDatabaseError(recordResult.error, `${config.label} durumu güncellenemedi.`);
   }
   const record = recordResult.data;
-  return normalizeProductionStatus(record);
+  return normalizeProductionStatus(record, type);
 }
 
 function handleRpcError(error, fallback) {
@@ -461,7 +466,7 @@ function handleRpcError(error, fallback) {
   }
   if (error?.code === "PGRST202") {
     return new Error(
-      `${fallback} Gerekli veritabanı fonksiyonu bulunamadı. Supabase'de 20261212193000_simple_production_quantities.sql migration dosyasını çalıştırın.`
+      `${fallback} Gerekli veritabanı fonksiyonu bulunamadı. Supabase migration dosyalarını uygulayın.`
     );
   }
   return getDatabaseError(error, fallback);
@@ -469,7 +474,7 @@ function handleRpcError(error, fallback) {
 
 export async function updateRecordStatus(type, id, status) {
   const { client } = await getAuthenticatedClient();
-  if (!PRODUCTION_STATUSES.includes(status)) {
+  if (!(type === "samples" ? SAMPLE_STATUSES : PRODUCTION_STATUSES).includes(status)) {
     throw new Error("Geçersiz üretim durumu.");
   }
 
@@ -485,7 +490,7 @@ export async function updateRecordStatus(type, id, status) {
   if (!rpcResult.data) {
     throw new Error("Üretim durumu güncellendi ancak kayıt bilgisi alınamadı.");
   }
-  return normalizeProductionStatus(rpcResult.data);
+  return normalizeProductionStatus(rpcResult.data, type);
 }
 
 export async function updateOrderStageQuantities(
@@ -546,6 +551,19 @@ export async function softDeleteOrderShipment(logId) {
     throw new Error("Sevkiyat silindi ancak sipariş bilgisi alınamadı.");
   }
   return normalizeProductionStatus(rpcResult.data);
+}
+
+export async function updateOrderShipment(logId, { shippedQty, shippedAt, note }) {
+  const { client } = await getAuthenticatedClient();
+  const result = await client.rpc("update_order_shipment", {
+    p_log_id: logId,
+    p_shipped_qty: shippedQty,
+    p_shipped_at: shippedAt,
+    p_note: String(note ?? "").trim(),
+  });
+  if (result.error) throw handleRpcError(result.error, "Sevkiyat güncellenemedi.");
+  if (!result.data) throw new Error("Sevkiyat güncellendi ancak sipariş bilgisi alınamadı.");
+  return normalizeProductionStatus(result.data);
 }
 
 export async function loadProductionLogs(type, recordId) {
@@ -867,7 +885,7 @@ export async function setMainPhoto(type, recordId, slot) {
       .single(),
     "Ana fotoğraf güncellenemedi."
   );
-  return normalizeProductionStatus(record);
+  return normalizeProductionStatus(record, type);
 }
 
 export async function getPhotoUrls(paths) {

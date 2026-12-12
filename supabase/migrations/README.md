@@ -24,3 +24,25 @@ politikalarını kullanıcı klasörü ile sınırlar.
 
 Canlı ortamda migration öncesi salt okunur durum sorguları için
 `../attachment_diagnostics.sql` dosyasını Supabase SQL Editor'da çalıştırın.
+
+## Sipariş üretim ve sevkiyat bütünlüğü
+
+Önkoşul: mevcut `orders`, `samples` ve `production_logs` tabloları ve önceki
+temel şema migration'ları bulunmalıdır. Bu migration önceki
+`20261212193000_simple_production_quantities.sql` dosyasını gerektirmez.
+Yeni düzeltmeden sonra eski üretim migration'larını çalıştırmayın.
+
+1. Önce mevcut durumları ve tamamlanma işaretlerini inceleyin.
+2. `20261212200000_production_integrity.sql` dosyasının tamamını çalıştırın.
+   Migration tekrar çalıştırılabilir; tutarsız adet veya sevkiyat varsa
+   veri silmeden hata verip tüm işlemi geri alır. Eksikleri tahmin ederek
+   düzeltmez. Eski tam sevk durumunun sevkiyatla desteklenmediği siparişler
+   `Sevke Hazır` durumuna alınır; önceki tamamlanma bilgisi üretim notu olarak
+   saklanır ve tamamlanma tarihi silinmez.
+3. Migration tamamlandıktan sonra tanılama sorgularını tekrar çalıştırın ve
+   giriş yapılmış bir oturumla test edin. SQL dosyasının depoda bulunması
+   Supabase'e uygulandığı anlamına gelmez.
+
+Sevkiyatlar mevcut `production_logs` tablosunda tutulur. `orders.shipped_qty`
+yalnızca kayıtlardan tetikleyiciyle hesaplanan uyumluluk alanıdır; kullanıcı
+tarafından bağımsız düzenlenmez. Yetkiler mevcut RLS politikalarına tabidir.

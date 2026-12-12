@@ -9,6 +9,8 @@ import {
   getPhotoUrls,
   loadAttachments,
   PRODUCTION_STATUSES,
+  SAMPLE_STATUSES,
+  updateRecordStatus,
 } from "../data/records";
 import RecordDetails from "./RecordDetails";
 import RecordForm from "./RecordForm";
@@ -253,7 +255,9 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
 
   function handleComplete(type, record) {
     void runMutation(
-      () => updateRecordFlags(type, record.id, { is_completed: true }),
+      () => type === "orders"
+        ? updateRecordStatus(type, record.id, "Sevk Edildi")
+        : updateRecordFlags(type, record.id, { is_completed: true }),
       `${RECORD_TYPES[type].label} tamamlandı.`,
       type
     );
@@ -261,7 +265,9 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
 
   function handleUncomplete(type, record) {
     void runMutation(
-      () => updateRecordFlags(type, record.id, { is_completed: false }),
+      () => type === "orders"
+        ? updateRecordStatus(type, record.id, "Sevke Hazır")
+        : updateRecordFlags(type, record.id, { is_completed: false }),
       `${RECORD_TYPES[type].label} tekrar aktif üretim durumuna alındı.`,
       type
     );
@@ -278,10 +284,9 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   function handleRestore(type, record) {
     void runMutation(
       () =>
-        updateRecordFlags(type, record.id, {
-          is_completed: false,
-          is_archived: false,
-        }),
+        updateRecordFlags(type, record.id, type === "orders"
+          ? { is_archived: false }
+          : { is_completed: false, is_archived: false }),
       `${RECORD_TYPES[type].label} tekrar aktif hale getirildi.`,
       type
     );
@@ -532,7 +537,8 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
                   value={statusFilter}
                 >
                   <option value="">Tüm üretim durumları</option>
-                  {PRODUCTION_STATUSES.map((status) => (
+                  {(view === "samples" || (view === "archive" && archiveSubView === "samples")
+                    ? SAMPLE_STATUSES : PRODUCTION_STATUSES).map((status) => (
                     <option key={status} value={status}>{status}</option>
                   ))}
                 </select>

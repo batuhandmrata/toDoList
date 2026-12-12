@@ -64,8 +64,13 @@ kayıtları ortak form/liste bileşenleriyle yönetilir; üretim geçmişi kayı
 detayında eklenir, görüntülenir ve düzenlenir. Arayüzde kalıcı silme işlemi
 yoktur.
 
-`status`, `is_completed` ve `is_archived` birbirinden bağımsızdır. Tamamlama
-yalnızca `is_completed`, arşivleme yalnızca `is_archived` alanını günceller.
+Siparişlerde `Sevk Edildi` yalnızca sevkiyatların toplamı sipariş miktarına
+ulaştığında seçilebilir ve tamamlanmayı belirtir. Kısmi sevkiyatlar sipariş
+detayında kaydedilir; sevk edilen toplam geçmişten hesaplanır. Üretim notları
+durum değişikliğinden bağımsızdır. Arşivleme ayrı bir işlemdir. Numuneler kendi
+basit durum ve not akışını kullanmaya devam eder.
+Gerekli SQL sırası ve güvenli ön kontroller için `supabase/migrations/README.md`
+dosyasına bakın.
 Sipariş ve numune sorguları giriş yapmış Supabase istemcisiyle çalışır; veritabanı
 izinleri ve satır düzeyi erişim Supabase RLS tarafından uygulanır.
 

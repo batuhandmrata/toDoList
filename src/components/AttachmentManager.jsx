@@ -30,7 +30,7 @@ export default function AttachmentManager({ type, recordId }) {
     try {
       setAttachments(await loadAttachments(type, recordId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Dosyalar yüklenemedi.");
+      throw new Error(`Dosyalar listelenemedi: ${err instanceof Error ? err.message : "Bilinmeyen hata"}`);
     } finally {
       setLoading(false);
     }
