@@ -426,6 +426,14 @@ textarea {
   color: #496075;
 }
 
+.status-badge.status-badge-archive {
+  border: 1px solid #cbd3da;
+  background: #dfe4e8;
+  color: #44515d;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
 .flag-badge {
   background: #f1f3f5;
   color: #657487;

@@ -707,7 +707,7 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
               <section className="record-detail-group">
                 <h3>Üretim ve Kayıt</h3>
                 <dl className="record-detail-grid">
-                  <div><dt>Üretim Durumu</dt><dd>{currentRecord.status || "—"}</dd></div>
+                  <div><dt>Üretim Durumu</dt><dd>{currentRecord.is_archived ? "ARŞİV" : (currentRecord.status || "—")}</dd></div>
                   <div>
                     <dt>Kayıt İşaretleri</dt>
                     <dd>{currentRecord.is_completed ? "Tamamlandı" : "Tamamlanmadı"} · {currentRecord.is_archived ? "Arşivde" : "Aktif"}</dd>
@@ -936,7 +936,7 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
             <div className="production-status-card">
               <div>
                 <p className="eyebrow">Mevcut üretim durumu</p>
-                <strong>{currentRecord.status || "Durum belirtilmedi"}</strong>
+                <strong>{currentRecord.is_archived ? "ARŞİV" : (currentRecord.status || "Durum belirtilmedi")}</strong>
               </div>
               {currentRecord.completed_at && (
                 <div>

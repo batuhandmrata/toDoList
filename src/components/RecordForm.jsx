@@ -204,6 +204,7 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
     };
     if (reprocess) {
       payload.status = "Bekliyor";
+      payload._resetSupplyStatus = true;
       payload.source_order_id = type === "orders" ? record.source_order_id : null;
       payload.source_sample_id = record.source_sample_id || (type === "samples" ? record.id : null);
       payload.is_completed = false;

@@ -311,7 +311,12 @@ export async function createRecord(type, values) {
 
   try {
     if (Array.isArray(values._materials) && values._materials.length) {
-      const independentMaterials = values._materials.map((row) => ({ ...row, id: null }));
+      const independentMaterials = values._materials.map((row) => ({
+        ...row,
+        id: null,
+        is_ordered: values._resetSupplyStatus ? false : Boolean(row.is_ordered),
+        is_received: values._resetSupplyStatus ? false : Boolean(row.is_received),
+      }));
       await saveMaterialRows(type, record.id, independentMaterials);
     }
     if (Array.isArray(values._photos)) {

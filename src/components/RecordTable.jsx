@@ -101,9 +101,14 @@ function RecordActions({
 function RecordBadges({ record }) {
   return (
     <div className="record-badges">
-      <span className="status-badge">{record.status || "Durum belirtilmedi"}</span>
-      {record.is_completed && <span className="flag-badge flag-badge-complete">Tamamlandı</span>}
-      {record.is_archived && <span className="flag-badge">Arşivde</span>}
+      {record.is_archived ? (
+        <span className="status-badge status-badge-archive">ARŞİV</span>
+      ) : (
+        <>
+          <span className="status-badge">{record.status || "Durum belirtilmedi"}</span>
+          {record.is_completed && <span className="flag-badge flag-badge-complete">Tamamlandı</span>}
+        </>
+      )}
     </div>
   );
 }
@@ -196,7 +201,7 @@ export default function RecordTable({
           <tbody>
             {items.map(({ type, record }, index) => (
               <tr
-                className={`${record.is_completed ? "record-row-completed " : ""}${index % 2 === 1 ? "record-row-alt" : ""}`}
+                className={`${record.is_completed && !record.is_archived ? "record-row-completed " : ""}${index % 2 === 1 ? "record-row-alt" : ""}`}
                 key={`${type}-${record.id}`}
                 onClick={() => onDetails(type, record)}
                 onKeyDown={(event) => {
@@ -275,7 +280,7 @@ export default function RecordTable({
       <div className="record-cards">
         {items.map(({ type, record }, index) => (
           <article
-            className={`record-card${record.is_completed ? " is-completed" : ""}`}
+            className={`record-card${record.is_completed && !record.is_archived ? " is-completed" : ""}`}
             key={`${type}-${record.id}`}
             onClick={() => onDetails(type, record)}
             onKeyDown={(event) => {
