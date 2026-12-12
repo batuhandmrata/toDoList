@@ -701,8 +701,11 @@ export async function saveMaterialRows(type, recordId, rows) {
     measure: String(row.measure ?? "").trim(),
     quantity: Number(row.quantity),
     sort_order: index + 1,
-    is_ordered: type === "orders" ? Boolean(row.is_ordered) : false,
-    is_received: type === "orders" ? Boolean(row.is_ordered && row.is_received) : false,
+    ...(type === "orders" ? {
+      is_ordered: Boolean(row.is_ordered),
+      is_received: Boolean(row.is_ordered && row.is_received),
+      is_customer_supplied: Boolean(row.is_customer_supplied),
+    } : {}),
   }));
 
   if (cleaned.some((row) =>
@@ -756,7 +759,7 @@ export async function updateMaterialSupplyStatus(type, rowId, field, checked) {
   if (type !== "orders") {
     throw new Error("Malzeme tedarik durumu yalnızca siparişler için kullanılabilir.");
   }
-  if (field !== "is_ordered" && field !== "is_received") {
+  if (!["is_ordered", "is_received", "is_customer_supplied"].includes(field)) {
     throw new Error("Geçersiz malzeme tedarik alanı.");
   }
 
@@ -782,7 +785,9 @@ export async function updateMaterialSupplyStatus(type, rowId, field, checked) {
   if (result.error) {
     if (["42703", "PGRST204"].includes(result.error.code)) {
       throw new Error(
-        "Sipariş verildi ve teslim alındı alanları bulunamadı. Supabase'de 20261212173000_order_material_supply_status.sql migration'ını uygulayın."
+        field === "is_customer_supplied"
+          ? "Müşteri tedariki alanı bulunamadı. Supabase'de 20261212222000_customer_supplied_materials.sql migration'ını uygulayın."
+          : "Sipariş verildi ve teslim alındı alanları bulunamadı. Supabase'de 20261212173000_order_material_supply_status.sql migration'ını uygulayın."
       );
     }
     throw getDatabaseError(result.error, "Malzeme tedarik durumu güncellenemedi.");

@@ -512,12 +512,14 @@ export default function RecordDetails({
 
     const nextOrdered = field === "is_ordered"
       ? checked
-      : Boolean(row.is_ordered || checked);
+      : field === "is_received" && checked
+        ? true
+        : Boolean(row.is_ordered);
     const nextReceived = field === "is_received"
       ? checked
-      : checked
-        ? row.is_received
-        : false;
+      : field === "is_ordered" && !checked
+        ? false
+        : Boolean(row.is_received);
 
     setMaterials((current) =>
       current.map((item, rowIndex) =>
@@ -526,6 +528,7 @@ export default function RecordDetails({
               ...item,
               is_ordered: nextOrdered,
               is_received: nextReceived,
+              is_customer_supplied: field === "is_customer_supplied" ? checked : Boolean(row.is_customer_supplied),
             }
           : item
       )
@@ -533,9 +536,11 @@ export default function RecordDetails({
 
     try {
       await updateMaterialSupplyStatus(type, row.id, field, checked);
-      setNotice(field === "is_ordered"
-        ? checked ? "Malzeme sipariş verildi olarak işaretlendi." : "Malzeme sipariş verilmedi olarak güncellendi."
-        : checked ? "Malzeme teslim alındı olarak işaretlendi." : "Malzeme teslim alınmadı olarak güncellendi.");
+      setNotice(field === "is_customer_supplied"
+        ? checked ? "Malzeme müşteri tedariki olarak işaretlendi." : "Müşteri tedariki işareti kaldırıldı."
+        : field === "is_ordered"
+          ? checked ? "Malzeme sipariş verildi olarak işaretlendi." : "Malzeme sipariş verilmedi olarak güncellendi."
+          : checked ? "Malzeme teslim alındı olarak işaretlendi." : "Malzeme teslim alınmadı olarak güncellendi.");
     } catch (error) {
       setMaterials((current) =>
         current.map((item, rowIndex) =>
@@ -544,6 +549,7 @@ export default function RecordDetails({
                 ...item,
                 is_ordered: Boolean(row.is_ordered),
                 is_received: Boolean(row.is_received),
+                is_customer_supplied: Boolean(row.is_customer_supplied),
               }
             : item
         )
@@ -634,12 +640,6 @@ export default function RecordDetails({
     }
   }
 
-  const totalQuantity = materials.reduce(
-    (total, row) => total + (Number(row.quantity) || 0),
-    0
-  );
-  const orderedMaterialCount = materials.filter((row) => row.is_ordered).length;
-  const receivedMaterialCount = materials.filter((row) => row.is_received).length;
   const currentStatus = currentRecord.status || "Bekliyor";
   const shippedQty = calculateTotalShippedFromLogs(logs);
   const remainingToShip = calculateRemainingToShip(currentRecord.quantity, shippedQty);
@@ -938,20 +938,7 @@ export default function RecordDetails({
                 <p className="eyebrow">Malzeme listesi</p>
                 <h3 className="h5 mb-0">Malzeme Dökümü</h3>
               </div>
-              <div className="material-totals">
-                <span><strong>{materials.length}</strong> satır</span>
-                <span><strong>{totalQuantity}</strong> toplam adet</span>
-              </div>
             </div>
-            {type === "orders" && (
-              <div className="material-supply-summary" aria-label="Malzeme tedarik özeti">
-                <span><strong>{materials.length}</strong> Toplam kalem</span>
-                <span><strong>{orderedMaterialCount}</strong> Sipariş verilen</span>
-                <span><strong>{receivedMaterialCount}</strong> Teslim alınan</span>
-                <span><strong>{Math.max(0, materials.length - orderedMaterialCount)}</strong> Sipariş verilmesi gereken</span>
-                <span><strong>{Math.max(0, orderedMaterialCount - receivedMaterialCount)}</strong> Beklenen malzeme</span>
-              </div>
-            )}
             <div className="material-section-actions">
               {!materialEditing ? (
                 <>
@@ -982,6 +969,7 @@ export default function RecordDetails({
                         <>
                           <th>Sipariş Verildi</th>
                           <th>Teslim Alındı</th>
+                          <th className="customer-supply-column">Müşteri Tedariki</th>
                         </>
                       )}
                     </tr>
@@ -1016,6 +1004,17 @@ export default function RecordDetails({
                                   type="checkbox"
                                 />
                                 <span>Teslim alındı</span>
+                              </label>
+                            </td>
+                            <td className="customer-supply-column" data-label="Müşteri tedariki">
+                              <label className="supply-check supply-check-read">
+                                <input
+                                  checked={Boolean(row.is_customer_supplied)}
+                                  disabled={busy}
+                                  onChange={(event) => handleSupplyStatusChange(index, "is_customer_supplied", event.target.checked)}
+                                  type="checkbox"
+                                />
+                                <span>Müşteri tedarik edecek</span>
                               </label>
                             </td>
                           </>
@@ -1103,6 +1102,17 @@ export default function RecordDetails({
                       >
                         Sil
                       </button>
+                      {type === "orders" && (
+                        <label className="customer-supply-check">
+                          <input
+                            checked={Boolean(row.is_customer_supplied)}
+                            disabled={busy}
+                            onChange={(event) => updateMaterialRow(index, "is_customer_supplied", event.target.checked)}
+                            type="checkbox"
+                          />
+                          Müşteri tedarik edecek
+                        </label>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1545,6 +1555,7 @@ export default function RecordDetails({
                       <th>Malzeme türü</th>
                       <th>Ölçü</th>
                       <th>Miktar</th>
+                      {type === "orders" && <th>Müşteri Tedariki</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -1555,6 +1566,7 @@ export default function RecordDetails({
                         <td>{row.material_type || "—"}</td>
                         <td>{row.measure || "—"}</td>
                         <td>{row.quantity}</td>
+                        {type === "orders" && <td data-label="Müşteri tedariki">{row.is_customer_supplied ? "Evet" : "—"}</td>}
                       </tr>
                     ))}
                   </tbody>

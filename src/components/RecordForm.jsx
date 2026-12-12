@@ -308,6 +308,16 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
               >
                 Sil
               </button>
+              {type === "orders" && (
+                <label className="customer-supply-check">
+                  <input
+                    checked={Boolean(row.is_customer_supplied)}
+                    onChange={(event) => updateMaterialRow(index, "is_customer_supplied", event.target.checked)}
+                    type="checkbox"
+                  />
+                  Müşteri tedarik edecek
+                </label>
+              )}
             </div>
           ))}
           <button className="btn btn-sm btn-outline-secondary" onClick={addMaterialRow} type="button">

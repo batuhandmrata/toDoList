@@ -14,6 +14,14 @@ Migration şunları ekler:
 
 Secret/service-role key migration için kullanılmamalıdır.
 
+## Müşteri tarafından tedarik edilen malzemeler
+
+Sipariş malzemelerinde müşteri tedariki işaretini kullanmak için
+`20261212222000_customer_supplied_materials.sql` dosyasının tamamını Supabase
+SQL Editor'da çalıştırın. Migration mevcut satırları korur ve RLS politikalarını
+değiştirmez. Dosyanın depoda bulunması canlı veritabanına uygulandığı anlamına
+gelmez.
+
 PDF ve teknik belge ekleri için hedefli migration:
 
 - `20261212165000_attachment_security_and_storage.sql`

@@ -1426,36 +1426,6 @@ textarea {
   object-fit: contain;
 }
 
-.material-totals {
-  display: flex;
-  gap: 1rem;
-  color: #718094;
-  font-size: 0.78rem;
-}
-
-.material-supply-summary {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.45rem;
-  margin: 0.75rem 0;
-}
-
-.material-supply-summary span {
-  padding: 0.65rem;
-  border: 1px solid #e3e9ef;
-  border-radius: 0.55rem;
-  background: #f8fafb;
-  color: #64758a;
-  font-size: 0.72rem;
-  text-align: center;
-}
-
-.material-supply-summary strong {
-  display: block;
-  color: #26394b;
-  font-size: 1.15rem;
-}
-
 .material-grid {
   width: 100%;
   min-width: 0;
@@ -1513,6 +1483,27 @@ textarea {
 .material-read-table th:last-child {
   width: 72px;
   text-align: center;
+}
+
+.material-read-table td.customer-supply-column,
+.material-read-table th.customer-supply-column {
+  width: 135px;
+}
+
+.customer-supply-check {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #526579;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.customer-supply-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: #ed7a32;
 }
 
 .material-row-order {
@@ -2213,10 +2204,6 @@ textarea {
     width: calc(100vw - 1.5rem);
   }
 
-  .material-supply-summary {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .material-grid-header {
     display: none;
   }
@@ -2291,9 +2278,6 @@ textarea {
   .production-summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .material-supply-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .materials-tab {
     overflow-x: hidden;
   }
@@ -2334,6 +2318,10 @@ textarea {
   .material-read-table th:first-child,
   .material-read-table td:last-child,
   .material-read-table th:last-child {
+    width: 100%;
+  }
+  .material-read-table td.customer-supply-column,
+  .material-read-table th.customer-supply-column {
     width: 100%;
   }
   .material-read-table td:last-child {
@@ -2771,6 +2759,19 @@ textarea {
 
   .print-material-section th:nth-child(5) {
     width: 20mm;
+  }
+
+  .print-order-materials th:nth-child(3),
+  .print-order-materials th:nth-child(4) {
+    width: 28mm;
+  }
+
+  .print-order-materials th:nth-child(5) {
+    width: 16mm;
+  }
+
+  .print-order-materials th:nth-child(6) {
+    width: 26mm;
   }
 
   .print-blank-row {
