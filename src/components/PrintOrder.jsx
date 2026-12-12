@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { getPhotoUrls, loadAttachments, RECORD_TYPES } from "../data/records";
 import { formatDate, formatTimestamp, getTodayInIstanbul } from "../utils/dates";
+import { parsePackageInfo } from "../utils/package";
 
 export default function PrintOrder({ type, record, materials }) {
   const [photoUrls, setPhotoUrls] = useState({});
   const [attachments, setAttachments] = useState([]);
   const config = RECORD_TYPES[type];
+  const packageInfo = parsePackageInfo(record.package_size);
 
   useEffect(() => {
     let active = true;
@@ -76,7 +78,10 @@ export default function PrintOrder({ type, record, materials }) {
       <section className="print-order-section">
         <h2>Ürün ve Ölçü Bilgileri</h2>
         <dl>
-          <div><dt>Koli Ölçüsü</dt><dd>{record.package_size || "—"}</dd></div>
+          <div><dt>Koli Ölçüsü</dt><dd>{packageInfo.package_size || "—"}</dd></div>
+          <div><dt>Koli İçi Adet</dt><dd>{packageInfo.package_capacity ? `${packageInfo.package_capacity} adet` : "—"}</dd></div>
+          <div><dt>Kapak</dt><dd>{packageInfo.cover_type || "—"}</dd></div>
+          <div><dt>Kalite</dt><dd>{packageInfo.wave_quality || "—"}</dd></div>
           <div><dt>Palet Bilgisi</dt><dd>{record.pallet_info || "—"}</dd></div>
           <div><dt>Üretim durumu</dt><dd>{record.status || "—"}</dd></div>
           {record.completed_at && (

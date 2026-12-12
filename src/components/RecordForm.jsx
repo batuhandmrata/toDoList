@@ -13,10 +13,17 @@ import {
   PALLET_SIZES,
   parsePalletInfo,
 } from "../utils/pallet";
+import {
+  COVER_TYPES,
+  formatPackageInfo,
+  parsePackageInfo,
+  WAVE_QUALITIES,
+} from "../utils/package";
 
 function getInitialValues(type, record) {
   const { nameField } = RECORD_TYPES[type];
   const pallet = parsePalletInfo(record?.pallet_info);
+  const packageInfo = parsePackageInfo(record?.package_size);
   return {
     customer: record?.customer ?? "",
     name: record?.[nameField] ?? "",
@@ -29,6 +36,10 @@ function getInitialValues(type, record) {
     due_date: record?.due_date ?? "",
     notes: record?.notes ?? "",
     package_size: record?.package_size ?? "",
+    package_measure: packageInfo.package_size,
+    package_capacity: packageInfo.package_capacity,
+    cover_type: packageInfo.cover_type,
+    wave_quality: packageInfo.wave_quality,
     pallet_info: record?.pallet_info ?? "",
     pallet_size: pallet.pallet_size,
     pallet_capacity: pallet.pallet_capacity,
@@ -162,6 +173,14 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
       setError("1 palete kaç adet alanına pozitif tam sayı girin.");
       return;
     }
+    if (
+      values.package_capacity &&
+      (!Number.isInteger(Number(values.package_capacity)) ||
+        Number(values.package_capacity) < 1)
+    ) {
+      setError("Koli içi adet alanına pozitif tam sayı girin.");
+      return;
+    }
 
     const payload = {
       customer: values.customer,
@@ -171,7 +190,12 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
       due_date: values.due_date,
       notes: values.notes,
       status: values.status,
-      package_size: values.package_size,
+      package_size: formatPackageInfo(
+        values.package_measure,
+        values.package_capacity,
+        values.cover_type,
+        values.wave_quality
+      ),
       pallet_info: formatPalletInfo(
         values.pallet_size,
         values.pallet_capacity,
@@ -408,17 +432,63 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
               />
             </label>
 
-            <label className="form-field">
-              <span>Koli Ölçüsü <small className="text-secondary">(isteğe bağlı)</small></span>
-              <input
-                className="form-control"
-                maxLength={200}
-                name="package_size"
-                onChange={updateField}
-                placeholder="120 x 80 x 45 cm"
-                value={values.package_size}
-              />
-            </label>
+            <fieldset className="form-field package-config form-field-wide">
+              <legend>Koli Bilgileri <small className="text-secondary">(isteğe bağlı)</small></legend>
+              <div className="package-config-grid">
+                <label>
+                  <span>Koli Ölçüsü</span>
+                  <input
+                    className="form-control"
+                    maxLength={200}
+                    name="package_measure"
+                    onChange={updateField}
+                    placeholder="120 x 80 x 45 cm"
+                    value={values.package_measure}
+                  />
+                </label>
+                <label>
+                  <span>Koli içi adet</span>
+                  <input
+                    className="form-control"
+                    min="1"
+                    name="package_capacity"
+                    onChange={updateField}
+                    placeholder="Örn. 20"
+                    step="1"
+                    type="number"
+                    value={values.package_capacity}
+                  />
+                </label>
+                <label>
+                  <span>Kapak</span>
+                  <select
+                    className="form-select"
+                    name="cover_type"
+                    onChange={updateField}
+                    value={values.cover_type}
+                  >
+                    <option value="">Seçiniz</option>
+                    {COVER_TYPES.map((item) => (
+                      <option key={item} value={item}>{item}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>Kalite</span>
+                  <select
+                    className="form-select"
+                    name="wave_quality"
+                    onChange={updateField}
+                    value={values.wave_quality}
+                  >
+                    <option value="">Seçiniz</option>
+                    {WAVE_QUALITIES.map((item) => (
+                      <option key={item} value={item}>{item}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </fieldset>
 
             <fieldset className="form-field pallet-config form-field-wide">
               <legend>Palet Bilgisi <small className="text-secondary">(isteğe bağlı)</small></legend>

@@ -808,6 +808,36 @@ textarea {
   font-weight: 600;
 }
 
+.package-config {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid #e3e9ef;
+  border-radius: 0.65rem;
+}
+
+.package-config legend {
+  float: none;
+  width: auto;
+  margin: 0 0 0.55rem;
+  padding: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.package-config-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.package-config-grid label {
+  display: grid;
+  gap: 0.35rem;
+  color: #68798b;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
 .pallet-total {
   min-height: 58px;
   display: grid;
@@ -1759,6 +1789,9 @@ textarea {
 
 @media (max-width: 640px) {
   .pallet-config-grid {
+    grid-template-columns: 1fr;
+  }
+  .package-config-grid {
     grid-template-columns: 1fr;
   }
   .record-modal-backdrop {

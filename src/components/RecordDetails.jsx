@@ -23,6 +23,12 @@ import {
   PALLET_SIZES,
   parsePalletInfo,
 } from "../utils/pallet";
+import {
+  COVER_TYPES,
+  formatPackageInfo,
+  parsePackageInfo,
+  WAVE_QUALITIES,
+} from "../utils/package";
 
 const TABS = [
   ["info", "Sipariş Bilgileri"],
@@ -126,6 +132,7 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
 
   function startEdit() {
     const pallet = parsePalletInfo(currentRecord.pallet_info);
+    const packageInfo = parsePackageInfo(currentRecord.package_size);
     setEditValues({
       customer: currentRecord.customer || "",
       [config.nameField]: currentRecord[config.nameField] || "",
@@ -135,6 +142,10 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
       due_date: currentRecord.due_date || "",
       notes: currentRecord.notes || "",
       package_size: currentRecord.package_size || "",
+      package_measure: packageInfo.package_size,
+      package_capacity: packageInfo.package_capacity,
+      cover_type: packageInfo.cover_type,
+      wave_quality: packageInfo.wave_quality,
       pallet_info: currentRecord.pallet_info || "",
       pallet_size: pallet.pallet_size,
       pallet_capacity: pallet.pallet_capacity,
@@ -161,6 +172,14 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
       setLogError("1 palete kaç adet alanına pozitif tam sayı girin.");
       return;
     }
+    if (
+      editValues.package_capacity &&
+      (!Number.isInteger(Number(editValues.package_capacity)) ||
+        Number(editValues.package_capacity) < 1)
+    ) {
+      setLogError("Koli içi adet alanına pozitif tam sayı girin.");
+      return;
+    }
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -169,6 +188,12 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
     try {
       const updated = await updateRecord(type, record.id, {
         ...editValues,
+        package_size: formatPackageInfo(
+          editValues.package_measure,
+          editValues.package_capacity,
+          editValues.cover_type,
+          editValues.wave_quality
+        ),
         pallet_info: formatPalletInfo(
           editValues.pallet_size,
           editValues.pallet_capacity,
@@ -436,6 +461,7 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
   );
   const orderedMaterialCount = materials.filter((row) => row.is_ordered).length;
   const receivedMaterialCount = materials.filter((row) => row.is_received).length;
+  const packageInfo = parsePackageInfo(currentRecord.package_size);
 
   return (
     <div
@@ -545,10 +571,56 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                     <span>Termin tarihi</span>
                     <input className="form-control" type="date" value={editValues.due_date || ""} onChange={(event) => setEditValues((v) => ({ ...v, due_date: event.target.value }))} />
                   </label>
-                  <label className="form-field">
-                    <span>Koli ölçüsü</span>
-                    <input className="form-control" value={editValues.package_size || ""} onChange={(event) => setEditValues((v) => ({ ...v, package_size: event.target.value }))} />
-                  </label>
+                  <fieldset className="form-field package-config form-field-wide">
+                    <legend>Koli bilgileri</legend>
+                    <div className="package-config-grid">
+                      <label>
+                        <span>Koli ölçüsü</span>
+                        <input
+                          className="form-control"
+                          value={editValues.package_measure || ""}
+                          onChange={(event) => setEditValues((v) => ({ ...v, package_measure: event.target.value }))}
+                        />
+                      </label>
+                      <label>
+                        <span>Koli içi adet</span>
+                        <input
+                          className="form-control"
+                          min="1"
+                          step="1"
+                          type="number"
+                          value={editValues.package_capacity || ""}
+                          onChange={(event) => setEditValues((v) => ({ ...v, package_capacity: event.target.value }))}
+                        />
+                      </label>
+                      <label>
+                        <span>Kapak</span>
+                        <select
+                          className="form-select"
+                          value={editValues.cover_type || ""}
+                          onChange={(event) => setEditValues((v) => ({ ...v, cover_type: event.target.value }))}
+                        >
+                          <option value="">Seçiniz</option>
+                          {COVER_TYPES.map((item) => (
+                            <option key={item} value={item}>{item}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <span>Kalite</span>
+                        <select
+                          className="form-select"
+                          value={editValues.wave_quality || ""}
+                          onChange={(event) => setEditValues((v) => ({ ...v, wave_quality: event.target.value }))}
+                        >
+                          <option value="">Seçiniz</option>
+                          {WAVE_QUALITIES.map((item) => (
+                            <option key={item} value={item}>{item}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  </fieldset>
                   <fieldset className="form-field pallet-config form-field-wide">
                     <legend>Palet bilgisi</legend>
                     <div className="pallet-config-grid">
@@ -603,7 +675,10 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                 <div><dt>Sipariş tarihi</dt><dd>{formatDate(currentRecord.order_date)}</dd></div>
               )}
               <div><dt>Termin tarihi</dt><dd>{formatDate(currentRecord.due_date)}</dd></div>
-              <div><dt>Koli Ölçüsü</dt><dd>{currentRecord.package_size || "—"}</dd></div>
+              <div><dt>Koli Ölçüsü</dt><dd>{packageInfo.package_size || "—"}</dd></div>
+              <div><dt>Koli İçi Adet</dt><dd>{packageInfo.package_capacity ? `${packageInfo.package_capacity} adet` : "—"}</dd></div>
+              <div><dt>Kapak</dt><dd>{packageInfo.cover_type || "—"}</dd></div>
+              <div><dt>Kalite</dt><dd>{packageInfo.wave_quality || "—"}</dd></div>
               <div><dt>Palet Bilgisi</dt><dd>{currentRecord.pallet_info || "—"}</dd></div>
               <div><dt>Üretim durumu</dt><dd>{currentRecord.status || "—"}</dd></div>
               <div>
