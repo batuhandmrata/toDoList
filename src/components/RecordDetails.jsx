@@ -636,14 +636,14 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                   <tbody>
                     {materials.map((row, index) => (
                       <tr key={row.id || `read-${index}`}>
-                        <td>{index + 1}</td>
-                        <td>{row.part_name || "—"}</td>
-                        <td>{row.material_type || "—"}</td>
-                        <td>{row.measure || "—"}</td>
-                        <td>{row.quantity}</td>
+                        <td data-label="Sıra">{index + 1}</td>
+                        <td data-label="Parça adı">{row.part_name || "—"}</td>
+                        <td data-label="Malzeme türü">{row.material_type || "—"}</td>
+                        <td data-label="Ölçü">{row.measure || "—"}</td>
+                        <td data-label="Miktar">{row.quantity}</td>
                         {type === "orders" && (
                           <>
-                            <td>
+                            <td data-label="Sipariş verildi">
                               <label className="supply-check supply-check-read">
                                 <input
                                   checked={Boolean(row.is_ordered)}
@@ -654,7 +654,7 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                                 <span>Sipariş verildi</span>
                               </label>
                             </td>
-                            <td>
+                            <td data-label="Teslim alındı">
                               <label className="supply-check supply-check-read">
                                 <input
                                   checked={Boolean(row.is_received)}
