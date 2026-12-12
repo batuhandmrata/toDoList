@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { RECORD_TYPES } from "../data/records";
 import { formatDate, getDueInfo } from "../utils/dates";
+import { getStatusTone } from "../utils/production";
 
 function DueBadge({ record }) {
   const dueInfo = getDueInfo(record);
@@ -99,13 +100,16 @@ function RecordActions({
 }
 
 function RecordBadges({ record }) {
+  const statusLabel = record.status || "Durum belirtilmedi";
+  const statusTone = record.status ? getStatusTone(record.status) : "slate";
+
   return (
     <div className="record-badges">
       {record.is_archived ? (
         <span className="status-badge status-badge-archive">ARŞİV</span>
       ) : (
         <>
-          <span className="status-badge">{record.status || "Durum belirtilmedi"}</span>
+          <span className={`status-badge stage-pill-${statusTone}`}>{statusLabel}</span>
           {record.is_completed && <span className="flag-badge flag-badge-complete">Tamamlandı</span>}
         </>
       )}

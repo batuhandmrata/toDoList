@@ -1,4 +1,17 @@
 import { supabase, supabaseConfigError } from "../supabaseClient";
+import {
+  normalizeProductionStatus,
+  PRODUCTION_STAGE_STATUSES,
+  PRODUCTION_STATUSES,
+  SHIPPING_STAGE_STATUSES,
+} from "../utils/production";
+
+export {
+  normalizeProductionStatus,
+  PRODUCTION_STAGE_STATUSES,
+  PRODUCTION_STATUSES,
+  SHIPPING_STAGE_STATUSES,
+};
 
 export const RECORD_TYPES = {
   orders: {
@@ -15,22 +28,6 @@ export const RECORD_TYPES = {
     nameLabel: "Ürün adı",
     table: "samples",
   },
-};
-
-export const PRODUCTION_STATUSES = [
-  "Bekliyor",
-  "Üretimde",
-  "Boyada",
-  "Paketlemede",
-  "Sevke Hazır",
-  "Sevk Edildi",
-  "Üretim Tamamlandı",
-];
-
-const STATUS_ALIASES = {
-  Boyanıyor: "Boyada",
-  Paketleme: "Paketlemede",
-  Tamamlandı: "Üretim Tamamlandı",
 };
 
 export const STORAGE_BUCKET = "mod-display-products";
@@ -53,6 +50,12 @@ async function getAuthenticatedClient() {
 }
 
 function getDatabaseError(error, fallback) {
+  console.error("Supabase database error:", {
+    code: error?.code,
+    message: error?.message,
+    details: error?.details,
+    hint: error?.hint,
+  });
   if (error?.code === "42501") {
     return new Error(`${fallback} Oturum yetkisi veya RLS politikası işlemi engelledi.`);
   }
@@ -84,20 +87,6 @@ async function unwrap(query, fallback) {
   const { data, error } = await query;
   if (error) throw getDatabaseError(error, fallback);
   return data;
-}
-
-export function normalizeProductionStatus(record) {
-  if (!record) return record;
-  if (!PRODUCTION_STATUSES.includes(record.status) && STATUS_ALIASES[record.status]) {
-    return { ...record, status: STATUS_ALIASES[record.status] };
-  }
-  if (
-    record.is_completed &&
-    record.status !== "Üretim Tamamlandı"
-  ) {
-    return { ...record, status: "Üretim Tamamlandı" };
-  }
-  return record;
 }
 
 export async function checkPhase2Schema() {
@@ -443,6 +432,15 @@ export async function updateRecordFlags(type, id, flags) {
       .single();
   }
   if (recordResult.error) {
+    console.error("Record flags update error:", {
+      code: recordResult.error.code,
+      message: recordResult.error.message,
+      details: recordResult.error.details,
+      hint: recordResult.error.hint,
+      type,
+      id,
+      flags,
+    });
     throw getDatabaseError(recordResult.error, `${config.label} durumu güncellenemedi.`);
   }
   const record = recordResult.data;
@@ -451,79 +449,111 @@ export async function updateRecordFlags(type, id, flags) {
 
 export async function updateProductionStatus(type, id, status, note, currentRecord) {
   const { client, session } = await getAuthenticatedClient();
-  const config = getRecordConfig(type);
   if (!PRODUCTION_STATUSES.includes(status)) {
     throw new Error("Geçersiz üretim aşaması.");
   }
 
-  const isProductionComplete = status === "Üretim Tamamlandı";
-  const alreadyComplete =
-    isProductionComplete &&
-    (currentRecord?.is_completed === true ||
-      currentRecord?.status === "Üretim Tamamlandı");
-  if (alreadyComplete) {
-    return normalizeProductionStatus(currentRecord);
+  const cleanNote = String(note ?? "").trim();
+  const currentStatus = currentRecord?.status || "Bekliyor";
+  if (currentStatus === status && !cleanNote) {
+    throw new Error("Durum değişmedi ve işlem notu boş.");
   }
 
-  const timestamp = new Date().toISOString();
-  const payload = {
-    status,
-    updated_at: timestamp,
-  };
-  if (isProductionComplete) {
-    payload.is_completed = true;
-    payload.completed_at = timestamp;
-  }
+  const rpcResult = await client.rpc("update_production_status", {
+    p_type: type,
+    p_record_id: id,
+    p_status: status,
+    p_note: cleanNote,
+    p_author_id: session.user.id,
+  });
 
-  let recordResult = await client
-    .from(config.table)
-    .update(payload)
-    .eq("id", id)
-    .select("*")
-    .single();
-  if (recordResult.error && ["42703", "PGRST204"].includes(recordResult.error.code)) {
-    const legacyPayload = { ...payload };
-    delete legacyPayload.completed_at;
-    recordResult = await client
-      .from(config.table)
-      .update(legacyPayload)
-      .eq("id", id)
-      .select("*")
-      .single();
-  }
-  if (recordResult.error) {
-    throw getDatabaseError(recordResult.error, "Üretim durumu güncellenemedi.");
-  }
-  const record = recordResult.data;
-
-  const foreignKey = type === "orders" ? "order_id" : "sample_id";
-  const description =
-    String(note ?? "").trim() ||
-    (isProductionComplete
-      ? "Üretim tamamlandı; kayıt otomatik olarak arşivlendi."
-      : `Üretim durumu güncellendi: ${status}`);
-
-  const logPayload = {
-      [foreignKey]: id,
-      description,
-      author_id: session.user.id,
-      created_at: timestamp,
-      is_deleted: false,
-  };
-  const logResult = await client.from("production_logs").insert(logPayload);
-  if (logResult.error) {
-    if (["42703", "PGRST204"].includes(logResult.error.code)) {
-      delete logPayload.is_deleted;
-      await unwrap(
-        client.from("production_logs").insert(logPayload),
-        "Üretim geçmişi kaydedilemedi."
+  if (rpcResult.error) {
+    console.error("Production status RPC failed:", {
+      code: rpcResult.error.code,
+      message: rpcResult.error.message,
+      details: rpcResult.error.details,
+      hint: rpcResult.error.hint,
+      type,
+      id,
+      status,
+    });
+    if (rpcResult.error.code === "23514") {
+      throw new Error(
+        `Üretim durumu güncellenemedi. Veritabanı doğrulama kuralı reddetti (${rpcResult.error.code}): ${rpcResult.error.message}`
       );
-    } else {
-      throw getDatabaseError(logResult.error, "Üretim geçmişi kaydedilemedi.");
     }
+    if (rpcResult.error.code === "PGRST202") {
+      throw new Error(
+        "Üretim durumu fonksiyonu uygulanmamış. Yeni Supabase migration dosyasını (20261212190000_production_status_atomic.sql) çalıştırın."
+      );
+    }
+    throw getDatabaseError(rpcResult.error, "Üretim durumu güncellenemedi.");
   }
 
-  return normalizeProductionStatus(record);
+  if (!rpcResult.data) {
+    throw new Error("Üretim durumu güncellendi ancak kayıt bilgisi alınamadı.");
+  }
+  return normalizeProductionStatus(rpcResult.data);
+}
+
+export async function loadProductionLogsBatch(type, recordIds) {
+  if (!recordIds?.length) return {};
+  const { client } = await getAuthenticatedClient();
+  getRecordConfig(type);
+  const foreignKey = type === "orders" ? "order_id" : "sample_id";
+
+  let result = await client
+    .from("production_logs")
+    .select("*")
+    .in(foreignKey, recordIds)
+    .order("created_at", { ascending: false })
+    .or("is_deleted.is.false,is_deleted.is.null");
+
+  if (result.error && ["42703", "PGRST204"].includes(result.error.code)) {
+    result = await client
+      .from("production_logs")
+      .select("*")
+      .in(foreignKey, recordIds)
+      .order("created_at", { ascending: false });
+  }
+
+  if (result.error) {
+    console.error("Production logs batch load failed:", {
+      code: result.error.code,
+      message: result.error.message,
+      type,
+    });
+    return {};
+  }
+
+  const grouped = {};
+  for (const log of result.data || []) {
+    const key = log[foreignKey];
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(log);
+  }
+  return grouped;
+}
+
+export async function loadProductionDashboard(type, preloadedRecords = null) {
+  const records = preloadedRecords || (await loadRecords());
+  const seen = new Set();
+  const activeRecords = (records[type] || []).filter((record) => {
+    if (!record || record.is_archived || seen.has(record.id)) return false;
+    seen.add(record.id);
+    return true;
+  });
+
+  const logsByRecordId = await loadProductionLogsBatch(
+    type,
+    activeRecords.map((record) => record.id)
+  );
+
+  return {
+    type,
+    records: activeRecords,
+    logsByRecordId,
+  };
 }
 
 export async function loadProductionLogs(type, recordId) {
