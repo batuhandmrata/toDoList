@@ -414,10 +414,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
       <header className="app-header">
         <div className="app-header-inner">
           <div className="brand-lockup">
-            <span className="navbar-brand-mark" aria-label="Mod Display Fabrika">
-              <strong>MOD</strong><b>DISPLAY</b>
-              <small>FABRİKA</small>
-            </span>
+            <img alt="Mod Display" className="navbar-brand-logo" src="/mod-display-logo.svg" />
           </div>
           <div className="header-actions">
             <span className="signed-in-label">Oturum açık</span>

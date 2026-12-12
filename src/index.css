@@ -1105,36 +1105,10 @@ textarea {
   filter: none;
 }
 
-.navbar-brand-mark {
-  display: grid;
-  grid-template-columns: auto auto;
-  column-gap: 0.38rem;
-  align-items: baseline;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.navbar-brand-mark strong {
-  color: #ed7a32;
-  font-size: 1.55rem;
-  font-weight: 900;
-  letter-spacing: 0.02em;
-}
-
-.navbar-brand-mark b {
-  color: #fff;
-  font-size: 1.55rem;
-  font-weight: 750;
-  letter-spacing: 0.02em;
-}
-
-.navbar-brand-mark small {
-  grid-column: 1 / -1;
-  margin-top: 0.25rem;
-  color: #ed7a32;
-  font-size: 0.58rem;
-  font-weight: 800;
-  letter-spacing: 0.38em;
+.navbar-brand-logo {
+  display: block;
+  width: 200px;
+  height: auto;
 }
 
 .login-logo {
@@ -2401,12 +2375,8 @@ textarea {
     width: 38px;
     height: 38px;
   }
-  .navbar-brand-mark strong,
-  .navbar-brand-mark b {
-    font-size: 1.12rem;
-  }
-  .navbar-brand-mark small {
-    font-size: 0.48rem;
+  .navbar-brand-logo {
+    width: 160px;
   }
   .record-material-row {
     grid-template-columns: 1fr 1fr;
@@ -2626,7 +2596,7 @@ textarea {
 
   .print-order-header {
     display: grid;
-    grid-template-columns: 34mm minmax(0, 1fr) 39mm;
+    grid-template-columns: 50mm minmax(0, 1fr) 39mm;
     align-items: center;
     gap: 5mm;
     padding-bottom: 4mm;
@@ -2635,7 +2605,7 @@ textarea {
   }
 
   .print-order-header img {
-    width: 34mm;
+    width: 50mm;
     height: auto;
     object-fit: contain;
   }
