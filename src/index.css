@@ -1455,7 +1455,7 @@ textarea {
 .material-grid-header,
 .material-grid-row {
   display: grid;
-  grid-template-columns: 42px minmax(150px, 1.4fr) minmax(130px, 1fr) minmax(130px, 1fr) 80px 62px 110px 110px;
+  grid-template-columns: 42px minmax(150px, 1.4fr) minmax(130px, 1fr) minmax(130px, 1fr) 80px 62px;
   align-items: center;
   gap: 0.55rem;
   padding: 0.6rem;

@@ -10,6 +10,7 @@ import {
   softDeleteProductionLog,
   updateProductionLog,
   updateProductionStatus,
+  updateMaterialSupplyStatus,
   updateRecord,
 } from "../data/records";
 import { formatDate, formatTimestamp } from "../utils/dates";
@@ -302,22 +303,57 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
     );
   }
 
-  function updateSupplyStatus(index, field, checked) {
+  async function handleSupplyStatusChange(index, field, checked) {
+    const row = materials[index];
+    if (!row?.id || lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setMaterialError("");
+    setNotice("");
+
+    const nextOrdered = field === "is_ordered"
+      ? checked
+      : Boolean(row.is_ordered || checked);
+    const nextReceived = field === "is_received"
+      ? checked
+      : checked
+        ? row.is_received
+        : false;
+
     setMaterials((current) =>
-      current.map((row, rowIndex) => {
-        if (rowIndex !== index) return row;
-        if (field === "is_ordered") {
-          return {
-            ...row,
-            is_ordered: checked,
-            is_received: checked ? row.is_received : false,
-          };
-        }
-        return checked && !row.is_ordered
-          ? row
-          : { ...row, is_received: checked };
-      })
+      current.map((item, rowIndex) =>
+        rowIndex === index
+          ? {
+              ...item,
+              is_ordered: nextOrdered,
+              is_received: nextReceived,
+            }
+          : item
+      )
     );
+
+    try {
+      await updateMaterialSupplyStatus(type, row.id, field, checked);
+      setNotice(field === "is_ordered"
+        ? checked ? "Malzeme sipariş verildi olarak işaretlendi." : "Malzeme sipariş verilmedi olarak güncellendi."
+        : checked ? "Malzeme teslim alındı olarak işaretlendi." : "Malzeme teslim alınmadı olarak güncellendi.");
+    } catch (error) {
+      setMaterials((current) =>
+        current.map((item, rowIndex) =>
+          rowIndex === index
+            ? {
+                ...item,
+                is_ordered: Boolean(row.is_ordered),
+                is_received: Boolean(row.is_received),
+              }
+            : item
+        )
+      );
+      setMaterialError(error instanceof Error ? error.message : "Malzeme tedarik durumu güncellenemedi.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
   }
 
   async function removeMaterialRow(row, index) {
@@ -607,8 +643,28 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                         <td>{row.quantity}</td>
                         {type === "orders" && (
                           <>
-                            <td>{row.is_ordered ? "Evet" : "Hayır"}</td>
-                            <td>{row.is_received ? "Evet" : "Hayır"}</td>
+                            <td>
+                              <label className="supply-check supply-check-read">
+                                <input
+                                  checked={Boolean(row.is_ordered)}
+                                  disabled={busy}
+                                  onChange={(event) => handleSupplyStatusChange(index, "is_ordered", event.target.checked)}
+                                  type="checkbox"
+                                />
+                                <span>Sipariş verildi</span>
+                              </label>
+                            </td>
+                            <td>
+                              <label className="supply-check supply-check-read">
+                                <input
+                                  checked={Boolean(row.is_received)}
+                                  disabled={busy || !row.is_ordered}
+                                  onChange={(event) => handleSupplyStatusChange(index, "is_received", event.target.checked)}
+                                  type="checkbox"
+                                />
+                                <span>Teslim alındı</span>
+                              </label>
+                            </td>
                           </>
                         )}
                       </tr>
@@ -629,12 +685,6 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                     <span>Ölçü</span>
                     <span>Adet</span>
                     <span />
-                    {type === "orders" && (
-                      <>
-                        <span>Sipariş verildi</span>
-                        <span>Teslim alındı</span>
-                      </>
-                    )}
                   </div>
                   {materials.map((row, index) => (
                     <div className="material-grid-row" key={row.id || `new-${index}`}>
@@ -691,27 +741,6 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                         type="number"
                         value={row.quantity}
                       />
-                      {type === "orders" && (
-                        <>
-                          <label className="supply-check" title="Sipariş verildi">
-                            <input
-                              checked={Boolean(row.is_ordered)}
-                              onChange={(event) => updateSupplyStatus(index, "is_ordered", event.target.checked)}
-                              type="checkbox"
-                            />
-                            <span>Sipariş verildi</span>
-                          </label>
-                          <label className="supply-check" title="Malzeme teslim alındı">
-                            <input
-                              checked={Boolean(row.is_received)}
-                              disabled={!row.is_ordered}
-                              onChange={(event) => updateSupplyStatus(index, "is_received", event.target.checked)}
-                              type="checkbox"
-                            />
-                            <span>Teslim alındı</span>
-                          </label>
-                        </>
-                      )}
                       <button
                         aria-label={`${index + 1}. satırı sil`}
                         className="btn btn-sm btn-outline-danger"

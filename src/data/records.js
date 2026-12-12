@@ -705,6 +705,37 @@ export async function saveMaterialRows(type, recordId, rows) {
   return loadMaterials(type, recordId);
 }
 
+export async function updateMaterialSupplyStatus(type, rowId, field, checked) {
+  if (type !== "orders") {
+    throw new Error("Malzeme tedarik durumu yalnızca siparişler için kullanılabilir.");
+  }
+  if (field !== "is_ordered" && field !== "is_received") {
+    throw new Error("Geçersiz malzeme tedarik alanı.");
+  }
+
+  const { client } = await getAuthenticatedClient();
+  const payload = {
+    [field]: Boolean(checked),
+    updated_at: new Date().toISOString(),
+  };
+  if (field === "is_ordered" && !checked) {
+    payload.is_received = false;
+  }
+  if (field === "is_received" && checked) {
+    payload.is_ordered = true;
+  }
+
+  return unwrap(
+    client
+      .from("order_materials")
+      .update(payload)
+      .eq("id", rowId)
+      .select("*")
+      .single(),
+    "Malzeme tedarik durumu güncellenemedi."
+  );
+}
+
 export async function deleteMaterialRow(type, rowId) {
   const { client } = await getAuthenticatedClient();
   const table = type === "orders" ? "order_materials" : "sample_materials";
