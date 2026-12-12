@@ -13,7 +13,7 @@ import {
 import RecordDetails from "./RecordDetails";
 import RecordForm from "./RecordForm";
 import RecordTable from "./RecordTable";
-import { getDueInfo, getTodayInIstanbul } from "../utils/dates";
+import { getTodayInIstanbul } from "../utils/dates";
 
 const VIEWS = ["orders", "samples", "archive"];
 const VIEW_LABELS = {
@@ -444,47 +444,6 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           <RecordCount label="Aktif numune" tone="amber" value={activeSamples.length} />
           <RecordCount label="Tamamlanan kayıt" tone="green" value={completedCount} />
         </section>
-
-        {view !== "archive" && (
-          <section aria-label="Üretim durumu özeti" className="production-summary-grid">
-            {PRODUCTION_STATUSES
-              .filter((status) => status !== "Bekliyor" && status !== "Üretimde")
-              .map((status) => {
-                const count = [...records.orders, ...records.samples]
-                  .filter((record) => !record.is_archived && record.status === status)
-                  .length;
-                return (
-                  <button
-                    className={`production-summary-item${statusFilter === status ? " is-active" : ""}`}
-                    key={status}
-                    onClick={() => setStatusFilter((current) => current === status ? "" : status)}
-                    type="button"
-                  >
-                    <strong>{count}</strong>
-                    <span>{status}</span>
-                  </button>
-                );
-              })}
-            {(() => {
-              const activeRecords = [...records.orders, ...records.samples]
-                .filter((record) => !record.is_archived && !record.is_completed);
-              const overdueCount = activeRecords.filter((record) =>
-                getDueInfo(record)?.tone === "danger" &&
-                getDueInfo(record)?.label.includes("gecikti")
-              ).length;
-              const approachingCount = activeRecords.filter((record) =>
-                getDueInfo(record)?.tone !== "danger" &&
-                Number.parseInt(getDueInfo(record)?.label || "0", 10) <= 7
-              ).length;
-              return (
-                <>
-                  <div className="production-summary-item"><strong>{overdueCount}</strong><span>Geciken</span></div>
-                  <div className="production-summary-item"><strong>{approachingCount}</strong><span>Termin yaklaşan</span></div>
-                </>
-              );
-            })()}
-          </section>
-        )}
 
         <nav aria-label="Ana menü" className="dashboard-nav">
           {VIEWS.map((item) => (
