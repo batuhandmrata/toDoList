@@ -40,11 +40,12 @@ function sortByDueDate(items, direction) {
   });
 }
 
-function RecordCount({ label, value, tone }) {
+function RecordCount({ label, value, tone, icon }) {
   return (
     <article className={`summary-card summary-card-${tone}`}>
       <span className="summary-label">{label}</span>
       <strong className="summary-value">{value}</strong>
+      <i aria-hidden="true" className={`summary-icon bi ${icon}`} />
     </article>
   );
 }
@@ -166,6 +167,11 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   const completedCount = [...records.orders, ...records.samples].filter(
     (record) => record.is_completed
   ).length;
+  const viewCounts = {
+    orders: activeOrders.length,
+    samples: activeSamples.length,
+    archive: [...records.orders, ...records.samples].filter((record) => record.is_archived).length,
+  };
 
   const filteredItems = useMemo(() => {
     const items =
@@ -406,8 +412,9 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     });
   }
 
-  const activeTitle =
-    view === "archive" ? "Arşiv kayıtları" : RECORD_TYPES[view].pluralLabel;
+  const activeTitle = view === "archive"
+    ? `${RECORD_TYPES[archiveSubView].pluralLabel} Arşivi`
+    : `Aktif ${RECORD_TYPES[view].pluralLabel}`;
 
   return (
     <div className="app-shell">
@@ -429,23 +436,19 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
         <section className="dashboard-intro">
           <div>
             <p className="eyebrow">Üretim operasyonları</p>
-            <h1>Genel özet</h1>
+            <h1>Sipariş ve Üretim Takibi</h1>
             <p className="dashboard-description">
-              Siparişleri, numuneleri ve üretim adımlarını tek yerden takip edin.
+              Aktif siparişleri, numuneleri ve atölye üretim aşamalarını tek ekrandan yönetin.
             </p>
-          </div>
-          <div className="user-chip">
-            <span className="user-chip-dot" />
-            <span>Yetkili oturum</span>
           </div>
         </section>
 
         {signOutError && <div className="alert alert-danger" role="alert">{signOutError}</div>}
 
         <section aria-label="Genel özet" className="summary-grid">
-          <RecordCount label="Aktif sipariş" tone="blue" value={activeOrders.length} />
-          <RecordCount label="Aktif numune" tone="amber" value={activeSamples.length} />
-          <RecordCount label="Tamamlanan kayıt" tone="green" value={completedCount} />
+          <RecordCount icon="bi-box-seam" label="Aktif Siparişler" tone="blue" value={activeOrders.length} />
+          <RecordCount icon="bi-bezier2" label="Aktif Numuneler" tone="amber" value={activeSamples.length} />
+          <RecordCount icon="bi-check-circle" label="Tamamlananlar" tone="green" value={completedCount} />
         </section>
 
         <nav aria-label="Ana menü" className="dashboard-nav">
@@ -458,6 +461,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
               type="button"
             >
               {VIEW_LABELS[item]}
+              <span className="dashboard-nav-count">{viewCounts[item]}</span>
             </button>
           ))}
         </nav>
@@ -486,16 +490,15 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
         <section aria-labelledby="records-title" className="records-section">
           <div className="records-section-heading">
             <div>
-              <p className="eyebrow">{view === "archive" ? "Tamamlanan ve arşivlenen" : "Kayıt yönetimi"}</p>
-              <h2 id="records-title">{activeTitle}</h2>
+              <h2 id="records-title">{activeTitle} ({filteredItems.length})</h2>
             </div>
             {view !== "archive" && (
               <button
-                className="btn btn-primary"
+                className="btn btn-primary new-record-button"
                 onClick={() => setFormState({ type: view, record: null })}
                 type="button"
               >
-                <span aria-hidden="true">+</span> Yeni {RECORD_TYPES[view].label.toLocaleLowerCase("tr-TR")}
+                <i aria-hidden="true" className="bi bi-plus-lg" /> Yeni {RECORD_TYPES[view].label.toLocaleLowerCase("tr-TR")}
               </button>
             )}
           </div>
@@ -609,7 +612,6 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
 
         <footer className="app-footer">
           <span>MOD DISPLAY · Üretim Takip</span>
-          <span>{session?.user?.id ? "Güvenli oturum" : "Oturum doğrulanıyor"}</span>
         </footer>
       </main>
 

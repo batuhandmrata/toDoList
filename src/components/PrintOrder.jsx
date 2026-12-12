@@ -70,6 +70,11 @@ export default function PrintOrder({ type, record, materials, photoUrls }) {
             </section>
           )}
 
+          <section className="print-order-section">
+            <h2>Açıklamalar</h2>
+            <p className="print-order-notes">{record.notes || ""}</p>
+          </section>
+
           <section className="print-order-section print-material-section">
             <h2>Malzeme Dökümü</h2>
             <table className={type === "orders" ? "print-order-materials" : undefined}>
@@ -105,11 +110,6 @@ export default function PrintOrder({ type, record, materials, photoUrls }) {
         </div>
 
         <div className="print-order-bottom">
-          <section className="print-order-section">
-            <h2>Açıklamalar</h2>
-            <p className="print-order-notes">{record.notes || ""}</p>
-          </section>
-
           <footer>
             <span>Mod Display | Üretim Takip Sistemi</span>
             <span>{formatDate(getTodayInIstanbul())}</span>

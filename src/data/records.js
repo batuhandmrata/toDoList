@@ -703,7 +703,7 @@ export async function saveMaterialRows(type, recordId, rows) {
     sort_order: index + 1,
     ...(type === "orders" ? {
       is_ordered: Boolean(row.is_ordered),
-      is_received: Boolean(row.is_ordered && row.is_received),
+      is_received: Boolean(row.is_received),
       is_customer_supplied: Boolean(row.is_customer_supplied),
     } : {}),
   }));
@@ -712,6 +712,11 @@ export async function saveMaterialRows(type, recordId, rows) {
     !row.part_name || !Number.isInteger(row.quantity) || row.quantity < 1
   )) {
     throw new Error("Parça adı ve pozitif tam sayı adet gereklidir.");
+  }
+  if (type === "orders" && cleaned.some((row) =>
+    row.is_received && !row.is_ordered && !row.is_customer_supplied
+  )) {
+    throw new Error("Teslim alınan malzeme sipariş edilmiş veya müşteri tedariki olarak işaretlenmiş olmalıdır.");
   }
 
   const existing = await unwrap(
@@ -771,10 +776,6 @@ export async function updateMaterialSupplyStatus(type, rowId, field, checked) {
   if (field === "is_ordered" && !checked) {
     payload.is_received = false;
   }
-  if (field === "is_received" && checked) {
-    payload.is_ordered = true;
-  }
-
   const result = await client
     .from("order_materials")
     .update(payload)

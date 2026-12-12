@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { RECORD_TYPES } from "../data/records";
 import { formatDate, getDueInfo } from "../utils/dates";
 import { getStatusTone } from "../utils/production";
@@ -28,10 +29,58 @@ function RecordActions({
   onRestore,
   onDelete,
 }) {
+  const [menuPosition, setMenuPosition] = useState(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!menuPosition) return undefined;
+    menuRef.current?.querySelector("button")?.focus();
+    function handlePointerDown(event) {
+      if (!triggerRef.current?.contains(event.target) && !menuRef.current?.contains(event.target)) {
+        setMenuPosition(null);
+      }
+    }
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setMenuPosition(null);
+        triggerRef.current?.focus();
+      }
+    }
+    function closeMenu() {
+      setMenuPosition(null);
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", closeMenu, true);
+    window.addEventListener("resize", closeMenu);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", closeMenu, true);
+      window.removeEventListener("resize", closeMenu);
+    };
+  }, [menuPosition]);
+
+  function toggleMenu() {
+    if (menuPosition) {
+      setMenuPosition(null);
+      return;
+    }
+    const rect = triggerRef.current.getBoundingClientRect();
+    setMenuPosition({
+      right: Math.max(8, window.innerWidth - rect.right),
+      ...(window.innerHeight - rect.bottom < 100
+        ? { bottom: window.innerHeight - rect.top + 4 }
+        : { top: rect.bottom + 4 }),
+    });
+  }
+
   return (
     <div className="record-actions" onClick={(event) => event.stopPropagation()}>
       <button
-        className="btn btn-sm btn-outline-secondary"
+        className="btn btn-sm btn-primary"
         onClick={() => onDetails(type, record)}
         type="button"
       >
@@ -47,14 +96,6 @@ function RecordActions({
           >
             Aktife al
           </button>
-          <button
-            className="btn btn-sm btn-outline-danger"
-            disabled={busy}
-            onClick={() => onDelete(type, record)}
-            type="button"
-          >
-            Sil
-          </button>
         </>
       ) : (
         <>
@@ -69,7 +110,7 @@ function RecordActions({
             </button>
           ) : (
             <button
-              className="btn btn-sm btn-outline-success"
+              className="btn btn-sm btn-success"
               disabled={busy}
               onClick={() => onComplete(type, record)}
               type="button"
@@ -77,23 +118,38 @@ function RecordActions({
               Tamamla
             </button>
           )}
-          <button
-            className="btn btn-sm btn-outline-secondary"
-            disabled={busy}
-            onClick={() => onArchive(type, record)}
-            type="button"
-          >
-            Arşivle
-          </button>
-          <button
-            className="btn btn-sm btn-outline-danger"
-            disabled={busy}
-            onClick={() => onDelete(type, record)}
-            type="button"
-          >
+        </>
+      )}
+      <button
+        aria-controls={menuId}
+        aria-expanded={Boolean(menuPosition)}
+        aria-label={`${record.customer} için diğer işlemler`}
+        className="btn btn-sm btn-outline-secondary record-more-button"
+        disabled={busy}
+        onClick={toggleMenu}
+        ref={triggerRef}
+        type="button"
+      >
+        <i aria-hidden="true" className="bi bi-three-dots" />
+      </button>
+      {menuPosition && createPortal(
+        <div
+          className="record-action-menu"
+          id={menuId}
+          onClick={(event) => event.stopPropagation()}
+          ref={menuRef}
+          style={menuPosition}
+        >
+          {!archivedView && (
+            <button disabled={busy} onClick={() => { setMenuPosition(null); onArchive(type, record); }} type="button">
+              Arşivle
+            </button>
+          )}
+          <button className="record-action-delete" disabled={busy} onClick={() => { setMenuPosition(null); onDelete(type, record); }} type="button">
             Sil
           </button>
-        </>
+        </div>,
+        document.body
       )}
     </div>
   );
@@ -209,7 +265,7 @@ export default function RecordTable({
                 key={`${type}-${record.id}`}
                 onClick={() => onDetails(type, record)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
+                  if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
                     event.preventDefault();
                     onDetails(type, record);
                   }
@@ -288,7 +344,7 @@ export default function RecordTable({
             key={`${type}-${record.id}`}
             onClick={() => onDetails(type, record)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
+              if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
                 event.preventDefault();
                 onDetails(type, record);
               }

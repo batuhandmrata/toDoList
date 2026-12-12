@@ -22,6 +22,10 @@ SQL Editor'da çalıştırın. Migration mevcut satırları korur ve RLS politik
 değiştirmez. Dosyanın depoda bulunması canlı veritabanına uygulandığı anlamına
 gelmez.
 
+Ardından `20261212231500_customer_material_receipt.sql` dosyasını çalıştırın.
+Bu migration müşteri tedarikli malzemelerde sipariş verilmeden teslim alındı
+işaretlenmesine izin verir; mevcut kayıtları ve RLS politikalarını değiştirmez.
+
 PDF ve teknik belge ekleri için hedefli migration:
 
 - `20261212165000_attachment_security_and_storage.sql`

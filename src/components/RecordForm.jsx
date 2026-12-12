@@ -312,7 +312,13 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
                 <label className="customer-supply-check">
                   <input
                     checked={Boolean(row.is_customer_supplied)}
-                    onChange={(event) => updateMaterialRow(index, "is_customer_supplied", event.target.checked)}
+                    onChange={(event) => {
+                      if (!reprocess && !event.target.checked && row.is_received && !row.is_ordered) {
+                        setError("Müşteri tedarikini kaldırmadan önce teslim alındı işaretini kaldırın.");
+                        return;
+                      }
+                      updateMaterialRow(index, "is_customer_supplied", event.target.checked);
+                    }}
                     type="checkbox"
                   />
                   Müşteri tedarik edecek

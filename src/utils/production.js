@@ -21,7 +21,7 @@ export const STATUS_ALIASES = {
 };
 
 export const STATUS_TONES = {
-  Bekliyor: "slate",
+  Bekliyor: "amber",
   Üretimde: "blue",
   Boyada: "purple",
   Paketlemede: "blue",

@@ -505,16 +505,16 @@ export default function RecordDetails({
   async function handleSupplyStatusChange(index, field, checked) {
     const row = materials[index];
     if (!row?.id || lock.current) return;
+    if (field === "is_customer_supplied" && !checked && row.is_received && !row.is_ordered) {
+      setMaterialError("Müşteri tedarikini kaldırmadan önce teslim alındı işaretini kaldırın.");
+      return;
+    }
     lock.current = true;
     setBusy(true);
     setMaterialError("");
     setNotice("");
 
-    const nextOrdered = field === "is_ordered"
-      ? checked
-      : field === "is_received" && checked
-        ? true
-        : Boolean(row.is_ordered);
+    const nextOrdered = field === "is_ordered" ? checked : Boolean(row.is_ordered);
     const nextReceived = field === "is_received"
       ? checked
       : field === "is_ordered" && !checked
@@ -968,8 +968,8 @@ export default function RecordDetails({
                       {type === "orders" && (
                         <>
                           <th>Sipariş Verildi</th>
-                          <th>Teslim Alındı</th>
                           <th className="customer-supply-column">Müşteri Tedariki</th>
+                          <th>Teslim Alındı</th>
                         </>
                       )}
                     </tr>
@@ -988,22 +988,11 @@ export default function RecordDetails({
                               <label className="supply-check supply-check-read">
                                 <input
                                   checked={Boolean(row.is_ordered)}
-                                  disabled={busy}
+                                  disabled={busy || row.is_customer_supplied}
                                   onChange={(event) => handleSupplyStatusChange(index, "is_ordered", event.target.checked)}
                                   type="checkbox"
                                 />
                                 <span>Sipariş verildi</span>
-                              </label>
-                            </td>
-                            <td data-label="Teslim alındı">
-                              <label className="supply-check supply-check-read">
-                                <input
-                                  checked={Boolean(row.is_received)}
-                                  disabled={busy || !row.is_ordered}
-                                  onChange={(event) => handleSupplyStatusChange(index, "is_received", event.target.checked)}
-                                  type="checkbox"
-                                />
-                                <span>Teslim alındı</span>
                               </label>
                             </td>
                             <td className="customer-supply-column" data-label="Müşteri tedariki">
@@ -1015,6 +1004,17 @@ export default function RecordDetails({
                                   type="checkbox"
                                 />
                                 <span>Müşteri tedarik edecek</span>
+                              </label>
+                            </td>
+                            <td data-label="Teslim alındı">
+                              <label className="supply-check supply-check-read">
+                                <input
+                                  checked={Boolean(row.is_received)}
+                                  disabled={busy || (!row.is_ordered && !row.is_customer_supplied)}
+                                  onChange={(event) => handleSupplyStatusChange(index, "is_received", event.target.checked)}
+                                  type="checkbox"
+                                />
+                                <span>Teslim alındı</span>
                               </label>
                             </td>
                           </>
@@ -1107,7 +1107,13 @@ export default function RecordDetails({
                           <input
                             checked={Boolean(row.is_customer_supplied)}
                             disabled={busy}
-                            onChange={(event) => updateMaterialRow(index, "is_customer_supplied", event.target.checked)}
+                            onChange={(event) => {
+                              if (!event.target.checked && row.is_received && !row.is_ordered) {
+                                setMaterialError("Müşteri tedarikini kaldırmadan önce teslim alındı işaretini kaldırın.");
+                                return;
+                              }
+                              updateMaterialRow(index, "is_customer_supplied", event.target.checked);
+                            }}
                             type="checkbox"
                           />
                           Müşteri tedarik edecek

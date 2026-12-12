@@ -91,6 +91,36 @@ test("numune malzemesine siparişe özel alanlar gönderilmez", async () => {
   assert.equal("is_received" in created, false);
 });
 
+test("müşteri tedarikli malzeme sipariş verilmeden teslim alınabilir ve düzenlemede korunur", async () => {
+  rows = { order_materials: [], sample_materials: [] };
+  updates = [];
+  failUpdate = false;
+  const [created] = await records.saveMaterialRows("orders", "order", [{
+    part_name: "Tel", quantity: 1, is_customer_supplied: true,
+  }]);
+
+  await records.updateMaterialSupplyStatus("orders", created.id, "is_received", true);
+  assert.equal(rows.order_materials[0].is_ordered, false);
+  assert.equal(rows.order_materials[0].is_received, true);
+  assert.equal("is_ordered" in updates[0], false);
+
+  const [edited] = await records.saveMaterialRows("orders", "order", [{
+    ...rows.order_materials[0], part_name: "Çelik tel",
+  }]);
+  assert.equal(edited.is_received, true);
+  assert.equal(edited.is_ordered, false);
+});
+
+test("tedarik kaynağı olmayan teslim alınmış malzeme sessizce değiştirilmez", async () => {
+  rows = { order_materials: [], sample_materials: [] };
+  updates = [];
+  failUpdate = false;
+  await assert.rejects(records.saveMaterialRows("orders", "order", [{
+    part_name: "Tel", quantity: 1, is_received: true,
+  }]), /sipariş edilmiş veya müşteri tedariki/);
+  assert.equal(rows.order_materials.length, 0);
+});
+
 test("tedarik işareti kaydedilemediğinde hata döndürülür", async () => {
   rows = { order_materials: [{ id: "existing", is_customer_supplied: false }], sample_materials: [] };
   updates = [];
