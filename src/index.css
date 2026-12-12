@@ -777,6 +777,55 @@ textarea {
   grid-column: 1 / -1;
 }
 
+.pallet-config {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid #e3e9ef;
+  border-radius: 0.65rem;
+}
+
+.pallet-config legend {
+  float: none;
+  width: auto;
+  margin: 0 0 0.55rem;
+  padding: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pallet-config-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(110px, 0.7fr);
+  align-items: end;
+  gap: 0.65rem;
+}
+
+.pallet-config-grid label {
+  display: grid;
+  gap: 0.35rem;
+  color: #68798b;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.pallet-total {
+  min-height: 58px;
+  display: grid;
+  place-content: center;
+  gap: 0.15rem;
+  border: 1px solid #e3e9ef;
+  border-radius: 0.55rem;
+  background: #f8fafb;
+  color: #68798b;
+  font-size: 0.7rem;
+  text-align: center;
+}
+
+.pallet-total strong {
+  color: #ed7a32;
+  font-size: 1.25rem;
+}
+
 .record-form-actions {
   display: flex;
   justify-content: flex-end;
@@ -1709,6 +1758,9 @@ textarea {
 }
 
 @media (max-width: 640px) {
+  .pallet-config-grid {
+    grid-template-columns: 1fr;
+  }
   .record-modal-backdrop {
     align-items: start;
     padding: 0.5rem;

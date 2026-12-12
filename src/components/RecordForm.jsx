@@ -7,9 +7,16 @@ import {
 } from "../data/records";
 import { getTodayInIstanbul } from "../utils/dates";
 import { compressImage } from "../utils/image";
+import {
+  formatPalletInfo,
+  getRequiredPalletCount,
+  PALLET_SIZES,
+  parsePalletInfo,
+} from "../utils/pallet";
 
 function getInitialValues(type, record) {
   const { nameField } = RECORD_TYPES[type];
+  const pallet = parsePalletInfo(record?.pallet_info);
   return {
     customer: record?.customer ?? "",
     name: record?.[nameField] ?? "",
@@ -23,6 +30,8 @@ function getInitialValues(type, record) {
     notes: record?.notes ?? "",
     package_size: record?.package_size ?? "",
     pallet_info: record?.pallet_info ?? "",
+    pallet_size: pallet.pallet_size,
+    pallet_capacity: pallet.pallet_capacity,
     status: record?.status ?? PRODUCTION_STATUSES[0],
   };
 }
@@ -141,6 +150,18 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
       setError("Adet en az 1 olan tam sayı olmalı.");
       return;
     }
+    if (Boolean(values.pallet_size) !== Boolean(values.pallet_capacity)) {
+      setError("Palet tipi ve 1 palete kaç adet girildiğinde ikisi birlikte doldurulmalı.");
+      return;
+    }
+    if (
+      values.pallet_capacity &&
+      (!Number.isInteger(Number(values.pallet_capacity)) ||
+        Number(values.pallet_capacity) < 1)
+    ) {
+      setError("1 palete kaç adet alanına pozitif tam sayı girin.");
+      return;
+    }
 
     const payload = {
       customer: values.customer,
@@ -151,7 +172,11 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
       notes: values.notes,
       status: values.status,
       package_size: values.package_size,
-      pallet_info: values.pallet_info,
+      pallet_info: formatPalletInfo(
+        values.pallet_size,
+        values.pallet_capacity,
+        quantity
+      ),
     };
     if (reprocess) {
       payload.status = "Bekliyor";
@@ -395,17 +420,44 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
               />
             </label>
 
-            <label className="form-field">
-              <span>Palet Bilgisi <small className="text-secondary">(isteğe bağlı)</small></span>
-              <input
-                className="form-control"
-                maxLength={200}
-                name="pallet_info"
-                onChange={updateField}
-                placeholder="20'li palet veya 50 adet/palet"
-                value={values.pallet_info}
-              />
-            </label>
+            <fieldset className="form-field pallet-config form-field-wide">
+              <legend>Palet Bilgisi <small className="text-secondary">(isteğe bağlı)</small></legend>
+              <div className="pallet-config-grid">
+                <label>
+                  <span>Palet tipi</span>
+                  <select
+                    className="form-select"
+                    name="pallet_size"
+                    onChange={updateField}
+                    value={values.pallet_size}
+                  >
+                    <option value="">Seçiniz</option>
+                    {PALLET_SIZES.map((size) => (
+                      <option key={size} value={size}>{size}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>1 palete kaç adet</span>
+                  <input
+                    className="form-control"
+                    min="1"
+                    name="pallet_capacity"
+                    onChange={updateField}
+                    placeholder="Örn. 25"
+                    step="1"
+                    type="number"
+                    value={values.pallet_capacity}
+                  />
+                </label>
+                <div className="pallet-total">
+                  <span>Gerekli toplam palet</span>
+                  <strong>
+                    {getRequiredPalletCount(values.quantity, values.pallet_capacity) ?? "—"}
+                  </strong>
+                </div>
+              </div>
+            </fieldset>
 
             <label className="form-field form-field-wide">
               <span>Genel not</span>

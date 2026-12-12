@@ -17,6 +17,12 @@ import { formatDate, formatTimestamp } from "../utils/dates";
 import PhotoManager from "./PhotoManager";
 import PrintOrder from "./PrintOrder";
 import AttachmentManager from "./AttachmentManager";
+import {
+  formatPalletInfo,
+  getRequiredPalletCount,
+  PALLET_SIZES,
+  parsePalletInfo,
+} from "../utils/pallet";
 
 const TABS = [
   ["info", "Sipariş Bilgileri"],
@@ -119,6 +125,7 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
   }
 
   function startEdit() {
+    const pallet = parsePalletInfo(currentRecord.pallet_info);
     setEditValues({
       customer: currentRecord.customer || "",
       [config.nameField]: currentRecord[config.nameField] || "",
@@ -129,6 +136,8 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
       notes: currentRecord.notes || "",
       package_size: currentRecord.package_size || "",
       pallet_info: currentRecord.pallet_info || "",
+      pallet_size: pallet.pallet_size,
+      pallet_capacity: pallet.pallet_capacity,
     });
     setEditMode(true);
   }
@@ -140,13 +149,32 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
 
   async function saveBasicEdit(event) {
     event.preventDefault();
+    if (Boolean(editValues.pallet_size) !== Boolean(editValues.pallet_capacity)) {
+      setLogError("Palet tipi ve 1 palete kaç adet alanları birlikte doldurulmalı.");
+      return;
+    }
+    if (
+      editValues.pallet_capacity &&
+      (!Number.isInteger(Number(editValues.pallet_capacity)) ||
+        Number(editValues.pallet_capacity) < 1)
+    ) {
+      setLogError("1 palete kaç adet alanına pozitif tam sayı girin.");
+      return;
+    }
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
     setLogError("");
     setNotice("");
     try {
-      const updated = await updateRecord(type, record.id, editValues);
+      const updated = await updateRecord(type, record.id, {
+        ...editValues,
+        pallet_info: formatPalletInfo(
+          editValues.pallet_size,
+          editValues.pallet_capacity,
+          editValues.quantity
+        ),
+      });
       updateRecordFromChild(updated);
       setEditMode(false);
       setNotice("Kayıt bilgileri güncellendi.");
@@ -521,10 +549,39 @@ export default function RecordDetails({ type, record, userId, onClose, onRecordC
                     <span>Koli ölçüsü</span>
                     <input className="form-control" value={editValues.package_size || ""} onChange={(event) => setEditValues((v) => ({ ...v, package_size: event.target.value }))} />
                   </label>
-                  <label className="form-field">
-                    <span>Palet bilgisi</span>
-                    <input className="form-control" value={editValues.pallet_info || ""} onChange={(event) => setEditValues((v) => ({ ...v, pallet_info: event.target.value }))} />
-                  </label>
+                  <fieldset className="form-field pallet-config form-field-wide">
+                    <legend>Palet bilgisi</legend>
+                    <div className="pallet-config-grid">
+                      <label>
+                        <span>Palet tipi</span>
+                        <select
+                          className="form-select"
+                          value={editValues.pallet_size || ""}
+                          onChange={(event) => setEditValues((v) => ({ ...v, pallet_size: event.target.value }))}
+                        >
+                          <option value="">Seçiniz</option>
+                          {PALLET_SIZES.map((size) => (
+                            <option key={size} value={size}>{size}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <span>1 palete kaç adet</span>
+                        <input
+                          className="form-control"
+                          min="1"
+                          step="1"
+                          type="number"
+                          value={editValues.pallet_capacity || ""}
+                          onChange={(event) => setEditValues((v) => ({ ...v, pallet_capacity: event.target.value }))}
+                        />
+                      </label>
+                      <div className="pallet-total">
+                        <span>Gerekli toplam palet</span>
+                        <strong>{getRequiredPalletCount(editValues.quantity, editValues.pallet_capacity) ?? "—"}</strong>
+                      </div>
+                    </div>
+                  </fieldset>
                   <label className="form-field form-field-wide">
                     <span>Genel not</span>
                     <textarea className="form-control" rows="4" value={editValues.notes || ""} onChange={(event) => setEditValues((v) => ({ ...v, notes: event.target.value }))} />
