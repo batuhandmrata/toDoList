@@ -2,10 +2,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { RECORD_TYPES } from "../data/records";
 import { formatDate, getDueInfo } from "../utils/dates";
-import { getStatusTone } from "../utils/production";
+import { getStatusTone, ORDER_STAGES } from "../utils/production";
 
-function DueBadge({ record }) {
-  const dueInfo = getDueInfo(record);
+function DueBadge({ record, type }) {
+  const dueInfo = getDueInfo(record, undefined, type);
   if (!dueInfo) {
     return <span className="text-secondary">—</span>;
   }
@@ -155,9 +155,10 @@ function RecordActions({
   );
 }
 
-function RecordBadges({ record }) {
+function RecordBadges({ record, type }) {
   const statusLabel = record.status || "Durum belirtilmedi";
   const statusTone = record.status ? getStatusTone(record.status) : "slate";
+  const stages = ORDER_STAGES.filter((stage) => (record.active_stages || []).includes(stage));
 
   return (
     <div className="record-badges">
@@ -165,7 +166,11 @@ function RecordBadges({ record }) {
         <span className="status-badge status-badge-archive">ARŞİV</span>
       ) : (
         <>
-          <span className={`status-badge status-tone-${statusTone}`}>{statusLabel}</span>
+          {type === "orders" ? (
+            stages.length > 0
+              ? stages.map((stage) => <span className={`status-badge status-tone-${getStatusTone(stage)}`} key={stage}>{stage}</span>)
+              : !record.is_completed && <span className="status-badge status-tone-amber">Aşama seçilmedi</span>
+          ) : <span className={`status-badge status-tone-${statusTone}`}>{statusLabel}</span>}
           {record.is_completed && <span className="flag-badge flag-badge-complete">Tamamlandı</span>}
         </>
       )}
@@ -314,9 +319,9 @@ export default function RecordTable({
                 <td>{record.color_ral || "—"}</td>
                 <td>
                   <div>{formatDate(record.due_date)}</div>
-                  <DueBadge record={record} />
+                  <DueBadge record={record} type={type} />
                 </td>
-                <td><RecordBadges record={record} /></td>
+                <td><RecordBadges record={record} type={type} /></td>
                 <td className="text-end" onClick={(event) => event.stopPropagation()}>
                   <RecordActions
                     archivedView={archivedView}
@@ -386,14 +391,14 @@ export default function RecordTable({
                 <h2 className="h6 mb-1">{record[RECORD_TYPES[type].nameField]}</h2>
                 <p className="record-secondary mb-0">{record.customer}</p>
               </div>
-              <DueBadge record={record} />
+              <DueBadge record={record} type={type} />
             </div>
             <div className="record-card-details">
               <span><strong>Adet:</strong> {record.quantity}</span>
               <span><strong>Renk:</strong> {record.color_ral || "—"}</span>
               <span><strong>Termin:</strong> {formatDate(record.due_date)}</span>
             </div>
-            <RecordBadges record={record} />
+            <RecordBadges record={record} type={type} />
             <RecordActions
               archivedView={archivedView}
               busy={busy}

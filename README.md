@@ -64,10 +64,10 @@ kayıtları ortak form/liste bileşenleriyle yönetilir; üretim geçmişi kayı
 detayında eklenir, görüntülenir ve düzenlenir. Arayüzde kalıcı silme işlemi
 yoktur.
 
-Siparişlerde `Sevk Edildi` yalnızca sevkiyatların toplamı sipariş miktarına
-ulaştığında seçilebilir ve tamamlanmayı belirtir. Kısmi sevkiyatlar sipariş
-detayında kaydedilir; sevk edilen toplam geçmişten hesaplanır. Üretim notları
-durum değişikliğinden bağımsızdır. Arşivleme ayrı bir işlemdir. Numuneler kendi
+Siparişlerde üretim aşamaları birbirinden bağımsız seçilebilir. Sevkiyatlar
+herhangi bir aşama ön koşulu olmadan kaydedilir; toplam geçmişten hesaplanır ve
+fazla sevkiyat engellenmez. Tamamlama ve arşivleme sevkiyat miktarından
+bağımsızdır. Üretim notları durum değişikliğinden bağımsızdır. Numuneler kendi
 basit durum ve not akışını kullanmaya devam eder.
 Gerekli SQL sırası ve güvenli ön kontroller için `supabase/migrations/README.md`
 dosyasına bakın.

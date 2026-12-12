@@ -7,13 +7,12 @@ import {
   getPhotoUrls,
   loadMaterials,
   loadProductionLogs,
-  PRODUCTION_STATUSES,
   SAMPLE_STATUSES,
   RECORD_TYPES,
   saveMaterialRows,
   softDeleteOrderShipment,
   softDeleteProductionLog,
-  updateOrderStageQuantities,
+  setOrderStage,
   updateOrderShipment,
   updateProductionLog,
   updateRecordStatus,
@@ -26,8 +25,8 @@ import {
   calculateTotalShippedFromLogs,
   formatCount,
   getStatusTone,
+  ORDER_STAGES,
   validateNewShipment,
-  validateStageQuantities,
 } from "../utils/production";
 import PhotoManager from "./PhotoManager";
 import PrintOrder from "./PrintOrder";
@@ -51,6 +50,12 @@ const TABS = [
   ["production", "Üretim Takibi"],
 ];
 
+function getShipmentLogs(logs) {
+  return logs.filter((log) => log.action_type === "shipment" && !log.is_deleted)
+    .sort((left, right) => String(left.created_at || "").localeCompare(String(right.created_at || ""))
+      || String(left.id).localeCompare(String(right.id)));
+}
+
 export default function RecordDetails({
   type,
   record,
@@ -72,9 +77,6 @@ export default function RecordDetails({
   const [productionStatus, setProductionStatus] = useState(
     record.status || "Bekliyor"
   );
-  const [producedQty, setProducedQty] = useState(String(record.produced_qty ?? 0));
-  const [paintedQty, setPaintedQty] = useState(String(record.painted_qty ?? 0));
-  const [readyToShipQty, setReadyToShipQty] = useState(String(record.ready_to_ship_qty ?? 0));
   const [shipmentDate, setShipmentDate] = useState(() => getTodayInIstanbul());
   const [shipmentQty, setShipmentQty] = useState("");
   const [shipmentNote, setShipmentNote] = useState("");
@@ -84,6 +86,7 @@ export default function RecordDetails({
   const [loadingMaterials, setLoadingMaterials] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [printPhotoUrls, setPrintPhotoUrls] = useState({});
+  const [printShipments, setPrintShipments] = useState([]);
   const [printError, setPrintError] = useState("");
   const [materialError, setMaterialError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -94,14 +97,12 @@ export default function RecordDetails({
   const [editMode, setEditMode] = useState(false);
   const [editValues, setEditValues] = useState({});
   const lock = useRef(false);
+  const logsRequest = useRef(0);
   const shipmentFormRef = useRef(null);
 
   useEffect(() => {
     setCurrentRecord(record);
     setProductionStatus(record.status || "Bekliyor");
-    setProducedQty(String(record.produced_qty ?? 0));
-    setPaintedQty(String(record.painted_qty ?? 0));
-    setReadyToShipQty(String(record.ready_to_ship_qty ?? 0));
   }, [record]);
 
   useEffect(() => {
@@ -121,23 +122,24 @@ export default function RecordDetails({
 
   useEffect(() => {
     let active = true;
+    const requestId = ++logsRequest.current;
     setLoadingLogs(true);
     setLogsLoaded(false);
     setLogError("");
     loadProductionLogs(type, record.id)
       .then((result) => {
-        if (active) {
+        if (active && requestId === logsRequest.current) {
           setLogs(result);
           setLogsLoaded(true);
         }
       })
       .catch((error) => {
-        if (active) {
+        if (active && requestId === logsRequest.current) {
           setLogError(error instanceof Error ? error.message : "Üretim geçmişi yüklenemedi.");
         }
       })
       .finally(() => {
-        if (active) setLoadingLogs(false);
+        if (active && requestId === logsRequest.current) setLoadingLogs(false);
       });
     return () => {
       active = false;
@@ -253,16 +255,20 @@ export default function RecordDetails({
   }
 
   async function refreshLogs() {
+    const requestId = ++logsRequest.current;
     setLoadingLogs(true);
     setLogError("");
     try {
-      setLogs(await loadProductionLogs(type, record.id));
-      setLogsLoaded(true);
+      const result = await loadProductionLogs(type, record.id);
+      if (requestId === logsRequest.current) {
+        setLogs(result);
+        setLogsLoaded(true);
+      }
     } catch (error) {
-      setLogsLoaded(false);
+      if (requestId === logsRequest.current) setLogsLoaded(false);
       throw new Error(`Üretim geçmişi yenilenemedi: ${error instanceof Error ? error.message : "Bilinmeyen hata"}`);
     } finally {
-      setLoadingLogs(false);
+      if (requestId === logsRequest.current) setLoadingLogs(false);
     }
   }
 
@@ -294,34 +300,17 @@ export default function RecordDetails({
     }
   }
 
-  async function handleSaveQuantities(event) {
-    event.preventDefault();
+  async function handleStageToggle(stage) {
     if (type !== "orders" || lock.current) return;
-    const validation = validateStageQuantities({
-      orderQty: currentRecord.quantity,
-      producedQty,
-      paintedQty,
-      readyToShipQty,
-      shippedQty,
-    });
-    if (!validation.ok) {
-      setLogError(validation.error);
-      return;
-    }
-
     lock.current = true;
     setBusy(true);
     setLogError("");
     setNotice("");
     try {
-      const updated = await updateOrderStageQuantities(record.id, validation.values);
+      const updated = await setOrderStage(record.id, stage, !(currentRecord.active_stages || []).includes(stage));
       updateRecordFromChild(updated);
-      setProducedQty(String(updated.produced_qty ?? 0));
-      setPaintedQty(String(updated.painted_qty ?? 0));
-      setReadyToShipQty(String(updated.ready_to_ship_qty ?? 0));
-      setNotice("Aşama adetleri kaydedildi.");
     } catch (error) {
-      setLogError(error instanceof Error ? error.message : "Aşama adetleri güncellenemedi.");
+      setLogError(error instanceof Error ? error.message : "Üretim aşaması güncellenemedi.");
     } finally {
       lock.current = false;
       setBusy(false);
@@ -331,12 +320,7 @@ export default function RecordDetails({
   async function handleAddShipment(event) {
     event.preventDefault();
     if (type !== "orders" || lock.current) return;
-    const validation = validateNewShipment({
-      orderQty: currentRecord.quantity,
-      readyToShipQty: currentRecord.ready_to_ship_qty ?? 0,
-      totalShippedQty: shippedQty - (editingShipment?.shipped_qty || 0),
-      shipmentQty,
-    });
+    const validation = validateNewShipment({ shipmentQty });
     if (!validation.ok) {
       setLogError(validation.error);
       return;
@@ -613,9 +597,10 @@ export default function RecordDetails({
       const paths = [1, 2, 3]
         .map((slot) => currentRecord[`photo_${slot}_path`])
         .filter(Boolean);
-      const [rows, photoUrls] = await Promise.all([
+      const [rows, photoUrls, latestLogs] = await Promise.all([
         materialEditing ? Promise.resolve(materials) : loadMaterials(type, record.id),
         getPhotoUrls(paths),
+        type === "orders" ? loadProductionLogs(type, record.id) : Promise.resolve([]),
       ]);
       if (paths.some((path) => !photoUrls[path])) {
         throw new Error("Yazdırma için ürün fotoğrafları yüklenemedi.");
@@ -629,6 +614,7 @@ export default function RecordDetails({
       flushSync(() => {
         setMaterials(rows);
         setPrintPhotoUrls(photoUrls);
+        setPrintShipments(getShipmentLogs(latestLogs));
       });
       window.print();
     } catch (error) {
@@ -643,15 +629,9 @@ export default function RecordDetails({
   const currentStatus = currentRecord.status || "Bekliyor";
   const shippedQty = calculateTotalShippedFromLogs(logs);
   const remainingToShip = calculateRemainingToShip(currentRecord.quantity, shippedQty);
-  const noteLogs = logs.filter((log) => log.action_type !== "shipment");
-  const shipmentLogs = [...logs.filter((log) => log.action_type === "shipment")].sort(
-    (left, right) => {
-      const dateCmp = String(right.shipped_at || "").localeCompare(String(left.shipped_at || ""));
-      if (dateCmp !== 0) return dateCmp;
-      return String(right.created_at || "").localeCompare(String(left.created_at || ""));
-    }
-  );
-  const editingShipment = shipmentLogs.find((log) => log.id === editingShipmentId);
+  const noteLogs = logs.filter((log) => log.action_type !== "shipment" && !log.is_deleted);
+  const shipmentLogs = getShipmentLogs(logs);
+  const progress = Math.min(100, Math.round(shippedQty / Math.max(1, Number(currentRecord.quantity)) * 100));
   const packageInfo = parsePackageInfo(currentRecord.package_size);
   const palletInfo = parsePalletInfo(currentRecord.pallet_info);
 
@@ -901,7 +881,11 @@ export default function RecordDetails({
               <section className="record-detail-group">
                 <h3>Üretim ve Kayıt</h3>
                 <dl className="record-detail-grid">
-                  <div><dt>Üretim Durumu</dt><dd>{currentRecord.is_archived ? "ARŞİV" : (currentRecord.status || "—")}</dd></div>
+                  <div><dt>Üretim Durumu</dt><dd>{currentRecord.is_archived
+                    ? "ARŞİV"
+                    : type === "orders"
+                      ? ORDER_STAGES.filter((stage) => (currentRecord.active_stages || []).includes(stage)).join(", ") || (currentRecord.is_completed ? "Tamamlandı" : "Aşama seçilmedi")
+                      : (currentRecord.status || "—")}</dd></div>
                   <div>
                     <dt>Kayıt İşaretleri</dt>
                     <dd>{currentRecord.is_completed ? "Tamamlandı" : "Tamamlanmadı"} · {currentRecord.is_archived ? "Arşivde" : "Aktif"}</dd>
@@ -1143,8 +1127,57 @@ export default function RecordDetails({
 
         {activeTab === "production" && (
           <section className="production-tab">
-            {/* 1. Genel durum seçimi */}
-            <div className="production-section-card">
+            {type === "orders" && (
+              <div className="production-section-card">
+                <h3 className="h6 mb-3">Sevkiyat Özeti</h3>
+                <div className="shipment-summary-grid">
+                  <div className="shipment-summary-box">
+                    <span>Toplam Sipariş</span>
+                    <strong>{formatCount(currentRecord.quantity)}</strong>
+                  </div>
+                  <div className="shipment-summary-box is-shipped">
+                    <span>Sevk Edilen</span>
+                    <strong>{logsLoaded ? formatCount(shippedQty) : "—"}</strong>
+                  </div>
+                  <div className="shipment-summary-box is-remaining">
+                    <span>Kalan Sevkiyat</span>
+                    <strong>{logsLoaded ? formatCount(remainingToShip) : "—"}</strong>
+                  </div>
+                </div>
+                <div className="shipment-progress-heading">
+                  <span>Sevkiyat ilerlemesi {logsLoaded ? `%${progress}` : "—"}</span>
+                  <strong>{logsLoaded ? `Toplam ${shipmentLogs.length} Sevkiyat / Araç` : "Sevkiyat sayısı yüklenemedi"}</strong>
+                </div>
+                <div aria-label="Sevkiyat ilerlemesi" aria-valuemax={100} aria-valuemin={0} aria-valuenow={logsLoaded ? progress : undefined} className="shipment-progress" role="progressbar">
+                  <div style={{ width: `${logsLoaded ? progress : 0}%` }} />
+                </div>
+                {logsLoaded && shippedQty > Number(currentRecord.quantity) && (
+                  <small className="shipment-overage">+{formatCount(shippedQty - Number(currentRecord.quantity))} adet fazla sevk edildi.</small>
+                )}
+              </div>
+            )}
+            {type === "orders" ? (
+              <div className="production-section-card">
+                <h3 className="h6 mb-3">Aktif Aşamalar</h3>
+                <div className="order-stage-toggles">
+                  {ORDER_STAGES.map((stage) => {
+                    const active = (currentRecord.active_stages || []).includes(stage);
+                    return (
+                      <button
+                        aria-pressed={active}
+                        className={`order-stage-toggle${active ? " is-active" : ""}`}
+                        disabled={busy}
+                        key={stage}
+                        onClick={() => handleStageToggle(stage)}
+                        type="button"
+                      >
+                        {stage}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : <div className="production-section-card">
               <div className="production-status-card">
                 <div>
                   <p className="eyebrow">Mevcut durum</p>
@@ -1174,7 +1207,7 @@ export default function RecordDetails({
                     onChange={(event) => setProductionStatus(event.target.value)}
                     value={productionStatus}
                   >
-                    {(type === "orders" ? PRODUCTION_STATUSES : SAMPLE_STATUSES).map((status) => (
+                    {SAMPLE_STATUSES.map((status) => (
                       <option key={status} value={status}>{status}</option>
                     ))}
                   </select>
@@ -1183,114 +1216,37 @@ export default function RecordDetails({
                   {busy ? "Kaydediliyor..." : "Durumu Kaydet"}
                 </button>
               </form>
+            </div>}
+
+            <div className="production-section-card">
+              <h3 className="h6 mb-2">Üretim Notları</h3>
+              <form className="production-log-form mb-0" onSubmit={handleAddNote}>
+                <label className="visually-hidden" htmlFor="new-production-note">Yeni üretim notu</label>
+                {type === "orders" ? (
+                  <input className="form-control" disabled={busy} id="new-production-note" maxLength={5000}
+                    onChange={(event) => setProductionNote(event.target.value)}
+                    placeholder="Örn: 1.000 adet kaynak bitti, 500 adet boyaya girdi"
+                    required type="text" value={productionNote} />
+                ) : (
+                  <textarea className="form-control" disabled={busy} id="new-production-note" maxLength={5000}
+                    onChange={(event) => setProductionNote(event.target.value)}
+                    placeholder="Örn: 1.000 adet sepet kaynaklandı."
+                    required rows="2" value={productionNote} />
+                )}
+                <button className="btn btn-primary" disabled={busy} type="submit">
+                  {busy ? "Kaydediliyor..." : "Not Ekle"}
+                </button>
+              </form>
             </div>
 
             {type === "orders" && (
               <>
-                {/* 2. Sipariş miktarı ve aşama adetleri */}
                 <div className="production-section-card">
-                  <div className="section-heading mb-3">
-                    <div>
-                      <p className="eyebrow">Adet takibi</p>
-                      <h3 className="h6 mb-0">Sipariş Miktarı ve Aşama Adetleri</h3>
-                    </div>
-                    <span className="production-order-total-pill">
-                      Sipariş: <strong>{formatCount(currentRecord.quantity)}</strong> adet
-                    </span>
-                  </div>
-
-                  <form onSubmit={handleSaveQuantities}>
-                    <div className="stage-qty-grid">
-                      <label className="form-field">
-                        <span>Üretildi</span>
-                        <input
-                          className="form-control"
-                          disabled={busy}
-                          min="0"
-                          max={currentRecord.quantity}
-                          onChange={(event) => setProducedQty(event.target.value)}
-                          required
-                          step="1"
-                          type="number"
-                          value={producedQty}
-                        />
-                      </label>
-                      <label className="form-field">
-                        <span>Boyandı</span>
-                        <input
-                          className="form-control"
-                          disabled={busy}
-                          min="0"
-                          max={producedQty || currentRecord.quantity}
-                          onChange={(event) => setPaintedQty(event.target.value)}
-                          required
-                          step="1"
-                          type="number"
-                          value={paintedQty}
-                        />
-                      </label>
-                      <label className="form-field">
-                        <span>Sevke hazır</span>
-                        <input
-                          className="form-control"
-                          disabled={busy}
-                          min={shippedQty}
-                          max={paintedQty}
-                          onChange={(event) => setReadyToShipQty(event.target.value)}
-                          required
-                          step="1"
-                          type="number"
-                          value={readyToShipQty}
-                        />
-                      </label>
-                    </div>
-                    <div className="record-form-actions mt-3">
-                      <button className="btn btn-primary" disabled={busy || loadingLogs || !logsLoaded} type="submit">
-                        {busy ? "Kaydediliyor..." : "Adetleri Kaydet"}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-
-                {/* 3. Sevk edilen / sevk edilmesi gereken özeti ve yeni sevkiyat girişi */}
-                <div className="production-section-card">
-                  <div className="section-heading mb-3">
-                    <div>
-                      <p className="eyebrow">Sevkiyat özeti</p>
-                      <h3 className="h6 mb-0">Sevk Edilen ve Kalan Miktar</h3>
-                    </div>
-                  </div>
-
-                  <div className="shipment-summary-grid">
-                    <div className="shipment-summary-box">
-                      <span>Sipariş</span>
-                      <strong>{formatCount(currentRecord.quantity)}</strong>
-                    </div>
-                    <div className="shipment-summary-box">
-                      <span>Üretildi</span>
-                      <strong>{formatCount(currentRecord.produced_qty ?? 0)}</strong>
-                    </div>
-                    <div className="shipment-summary-box">
-                      <span>Boyandı</span>
-                      <strong>{formatCount(currentRecord.painted_qty ?? 0)}</strong>
-                    </div>
-                    <div className="shipment-summary-box">
-                      <span>Sevke hazır</span>
-                      <strong>{formatCount(currentRecord.ready_to_ship_qty ?? 0)}</strong>
-                    </div>
-                    <div className="shipment-summary-box is-shipped">
-                      <span>Sevk edilen</span>
-                      <strong>{logsLoaded ? formatCount(shippedQty) : "—"}</strong>
-                    </div>
-                    <div className={`shipment-summary-box ${remainingToShip === 0 ? "is-done" : "is-remaining"}`}>
-                      <span>Sevk bekleyen</span>
-                      <strong>{logsLoaded ? formatCount(remainingToShip) : "—"}</strong>
-                    </div>
-                  </div>
+                  <h3 className="h6 mb-3">Yeni Sevkiyat</h3>
 
                   {!loadingLogs && !logsLoaded && (
                     <div className="alert alert-warning mt-3">
-                      Sevkiyat geçmişi yüklenemedi; adet işlemleri için tekrar deneyin.{" "}
+                      Sevkiyat geçmişi yüklenemedi.{" "}
                       <button className="btn btn-sm btn-outline-secondary" type="button" onClick={() => {
                         refreshLogs().catch((error) => setLogError(error.message));
                       }}>Tekrar yükle</button>
@@ -1325,20 +1281,20 @@ export default function RecordDetails({
                         />
                       </label>
                       <label className="form-field shipment-note-field">
-                        <span>Sevk notu <small className="text-secondary">(isteğe bağlı)</small></span>
+                        <span>Sevk Notu / Plaka / İrsaliye No</span>
                         <input
                           className="form-control"
                           disabled={busy}
                           maxLength={500}
                           onChange={(event) => setShipmentNote(event.target.value)}
-                          placeholder="Örn. 1. parti sevk edildi"
+                          placeholder="Örn. 1. Tır - 34 ABC 123 - İrsaliye: 4512"
                           type="text"
                           value={shipmentNote}
                         />
                       </label>
                     </div>
                     <div className="record-form-actions mt-3">
-                      <button className="btn btn-primary" disabled={busy || loadingLogs || !logsLoaded} type="submit">
+                      <button className="btn btn-primary" disabled={busy} type="submit">
                         {busy ? "Kaydediliyor..." : editingShipmentId ? "Sevkiyatı Güncelle" : "Yeni Sevkiyat Ekle"}
                       </button>
                       {editingShipmentId && (
@@ -1355,35 +1311,6 @@ export default function RecordDetails({
               </>
             )}
 
-            {/* 4. Yeni üretim notu alanı */}
-            <div className="production-section-card">
-              <div className="section-heading mb-2">
-                <div>
-                  <p className="eyebrow">Üretim notu</p>
-                  <h3 className="h6 mb-0">Yeni Üretim Notu Ekle</h3>
-                </div>
-              </div>
-              <form className="production-log-form mb-0" onSubmit={handleAddNote}>
-                <label className="visually-hidden" htmlFor="new-production-note">
-                  Yeni üretim notu
-                </label>
-                <textarea
-                  className="form-control"
-                  disabled={busy}
-                  id="new-production-note"
-                  maxLength={5000}
-                  onChange={(event) => setProductionNote(event.target.value)}
-                  placeholder="Örn: 1.000 adet sepet kaynaklandı."
-                  required
-                  rows="2"
-                  value={productionNote}
-                />
-                <button className="btn btn-primary" disabled={busy} type="submit">
-                  {busy ? "Kaydediliyor..." : "Not Ekle"}
-                </button>
-              </form>
-            </div>
-
             {/* 5. Üretim notları geçmişi */}
             <div className="production-history-inline">
               <div className="section-heading">
@@ -1394,6 +1321,8 @@ export default function RecordDetails({
               </div>
               {loadingLogs ? (
                 <div className="inline-loading" role="status">Üretim notları yükleniyor...</div>
+              ) : !logsLoaded ? (
+                <p className="history-empty">Üretim notları yüklenemedi.</p>
               ) : noteLogs.length === 0 ? (
                 <p className="history-empty">Henüz üretim notu eklenmemiş.</p>
               ) : (
@@ -1404,6 +1333,7 @@ export default function RecordDetails({
                         <time dateTime={log.created_at}>{formatTimestamp(log.created_at)}</time>
                         <div className="production-log-actions">
                           <button
+                            aria-label="Notu düzenle"
                             className="btn btn-sm btn-link"
                             disabled={busy}
                             onClick={() => {
@@ -1412,15 +1342,16 @@ export default function RecordDetails({
                             }}
                             type="button"
                           >
-                            Düzenle
+                            <i aria-hidden="true" className="bi bi-pencil" />
                           </button>
                           <button
+                            aria-label="Notu sil"
                             className="btn btn-sm btn-link text-danger"
                             disabled={busy}
                             onClick={() => handleSoftDeleteLog(log.id)}
                             type="button"
                           >
-                            Sil
+                            <i aria-hidden="true" className="bi bi-trash" />
                           </button>
                         </div>
                       </div>
@@ -1461,7 +1392,6 @@ export default function RecordDetails({
               )}
             </div>
 
-            {/* 6. Sevkiyat geçmişi */}
             {type === "orders" && (
               <div className="production-history-inline">
                 <div className="section-heading">
@@ -1472,20 +1402,23 @@ export default function RecordDetails({
                 </div>
                 {loadingLogs ? (
                   <div className="inline-loading" role="status">Sevkiyat geçmişi yükleniyor...</div>
+                ) : !logsLoaded ? (
+                  <p className="history-empty">Sevkiyat geçmişi yüklenemedi.</p>
                 ) : shipmentLogs.length === 0 ? (
                   <p className="history-empty">Henüz sevkiyat kaydı bulunmuyor.</p>
                 ) : (
-                  <ol className="production-log-list">
-                    {shipmentLogs.map((log) => (
-                      <li className="production-log-item shipment-log-item" key={log.id}>
-                        <div className="production-log-meta">
-                          <div className="shipment-log-heading">
-                            <strong>{formatDate(log.shipped_at || log.created_at)}</strong>
-                            <span className="shipment-qty-pill">
-                              +{formatCount(log.shipped_qty)} adet sevk edildi
-                            </span>
-                          </div>
-                          <div className="production-log-actions">
+                  <div className="table-responsive">
+                    <table className="table shipment-history-table">
+                      <thead><tr><th>Sevkiyat</th><th>Tarih</th><th>Adet</th><th>Not / Plaka / İrsaliye</th><th>İşlem</th></tr></thead>
+                      <tbody>
+                        {shipmentLogs.map((log, index) => (
+                          <tr key={log.id}>
+                            <td>{index + 1}. Sevkiyat</td>
+                            <td>{formatDate(log.shipped_at || log.created_at)}</td>
+                            <td>{formatCount(log.shipped_qty)}</td>
+                            <td>{log.description || "—"}</td>
+                            <td>
+                              <div className="production-log-actions">
                             <button
                               className="btn btn-sm btn-link"
                               disabled={busy}
@@ -1508,16 +1441,13 @@ export default function RecordDetails({
                             >
                               Sil
                             </button>
-                          </div>
-                        </div>
-                        {log.description ? (
-                          <p className="mb-0 production-log-description">{log.description}</p>
-                        ) : (
-                          <small className="text-secondary">Sevk notu eklenmedi.</small>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </div>
             )}
@@ -1602,6 +1532,7 @@ export default function RecordDetails({
         materials={materials}
         photoUrls={printPhotoUrls}
         record={currentRecord}
+        shipments={printShipments}
         type={type}
       />
     </div>

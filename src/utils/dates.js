@@ -41,12 +41,12 @@ export function formatTimestamp(timestamp) {
   }).format(date);
 }
 
-export function getDueInfo(record, today = getTodayInIstanbul()) {
+export function getDueInfo(record, today = getTodayInIstanbul(), type) {
   if (
     !record ||
     record.is_completed ||
     record.is_archived ||
-    record.status === "Sevk Edildi" ||
+    (type !== "orders" && record.status === "Sevk Edildi") ||
     !record.due_date
   ) {
     return null;

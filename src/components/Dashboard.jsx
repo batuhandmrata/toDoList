@@ -8,10 +8,9 @@ import {
   deleteRecord,
   getPhotoUrls,
   loadAttachments,
-  PRODUCTION_STATUSES,
   SAMPLE_STATUSES,
-  updateRecordStatus,
 } from "../data/records";
+import { ORDER_STAGES } from "../utils/production";
 import RecordDetails from "./RecordDetails";
 import RecordForm from "./RecordForm";
 import RecordTable from "./RecordTable";
@@ -194,8 +193,14 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           .includes(normalizedSearch);
       const matchesCustomer =
         !customerFilter || record.customer === customerFilter;
-      const matchesStatus =
-        !statusFilter || record.status === statusFilter;
+      const stages = record.active_stages || [];
+      const matchesStatus = !statusFilter || (type === "orders"
+        ? statusFilter === "Tamamlandı"
+          ? record.is_completed
+          : statusFilter === "Aşama seçilmedi"
+            ? !record.is_completed && stages.length === 0
+            : stages.includes(statusFilter)
+        : record.status === statusFilter);
       return matchesSearch && matchesCustomer && matchesStatus;
     });
 
@@ -260,10 +265,9 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   }
 
   function handleComplete(type, record) {
+    if (type === "orders" && !window.confirm("Bu siparişi tamamlamak istiyor musunuz?")) return;
     void runMutation(
-      () => type === "orders"
-        ? updateRecordStatus(type, record.id, "Sevk Edildi")
-        : updateRecordFlags(type, record.id, { is_completed: true }),
+      () => updateRecordFlags(type, record.id, { is_completed: true }),
       `${RECORD_TYPES[type].label} tamamlandı.`,
       type
     );
@@ -271,15 +275,14 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
 
   function handleUncomplete(type, record) {
     void runMutation(
-      () => type === "orders"
-        ? updateRecordStatus(type, record.id, "Sevke Hazır")
-        : updateRecordFlags(type, record.id, { is_completed: false }),
+      () => updateRecordFlags(type, record.id, { is_completed: false }),
       `${RECORD_TYPES[type].label} tekrar aktif üretim durumuna alındı.`,
       type
     );
   }
 
   function handleArchive(type, record) {
+    if (type === "orders" && !window.confirm("Bu siparişi arşivlemek istiyor musunuz?")) return;
     void runMutation(
       () => updateRecordFlags(type, record.id, { is_archived: true }),
       `${RECORD_TYPES[type].label} arşive taşındı.`,
@@ -538,7 +541,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
                 >
                   <option value="">Tüm üretim durumları</option>
                   {(view === "samples" || (view === "archive" && archiveSubView === "samples")
-                    ? SAMPLE_STATUSES : PRODUCTION_STATUSES).map((status) => (
+                    ? SAMPLE_STATUSES : ["Aşama seçilmedi", ...ORDER_STAGES, "Tamamlandı"]).map((status) => (
                     <option key={status} value={status}>{status}</option>
                   ))}
                 </select>

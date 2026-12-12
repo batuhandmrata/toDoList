@@ -1,10 +1,12 @@
 import { RECORD_TYPES } from "../data/records";
 import { formatDate, formatTimestamp, getTodayInIstanbul } from "../utils/dates";
 import { parsePackageInfo } from "../utils/package";
+import { calculateRemainingToShip, calculateTotalShippedFromLogs, formatCount } from "../utils/production";
 
-export default function PrintOrder({ type, record, materials, photoUrls }) {
+export default function PrintOrder({ type, record, materials, photoUrls, shipments }) {
   const config = RECORD_TYPES[type];
   const packageInfo = parsePackageInfo(record.package_size);
+  const shipped = calculateTotalShippedFromLogs(shipments);
 
   const photos = [1, 2, 3]
     .map((slot) => ({
@@ -107,6 +109,29 @@ export default function PrintOrder({ type, record, materials, photoUrls }) {
               </tbody>
             </table>
           </section>
+
+          {type === "orders" && (
+            <section className="print-order-section print-shipment-section">
+              <h2>Sevkiyat Özeti ve Geçmişi</h2>
+              <div className="print-shipment-summary">
+                <span>Sevk Edilen: <strong>{formatCount(shipped)}</strong></span>
+                <span>Kalan: <strong>{formatCount(calculateRemainingToShip(record.quantity, shipped))}</strong></span>
+              </div>
+              <table>
+                <thead><tr><th>Sevkiyat</th><th>Tarih</th><th>Adet</th><th>Not / Plaka / İrsaliye</th></tr></thead>
+                <tbody>
+                  {shipments.length ? shipments.map((shipment, index) => (
+                    <tr key={shipment.id}>
+                      <td>{index + 1}. Sevkiyat</td>
+                      <td>{formatDate(shipment.shipped_at)}</td>
+                      <td>{formatCount(shipment.shipped_qty)}</td>
+                      <td>{shipment.description || "—"}</td>
+                    </tr>
+                  )) : <tr><td colSpan="4">Henüz sevkiyat kaydı yok.</td></tr>}
+                </tbody>
+              </table>
+            </section>
+          )}
         </div>
 
         <div className="print-order-bottom">

@@ -11,6 +11,8 @@ export const SAMPLE_STATUSES = [
   "Üretim Tamamlandı", "Sevke Hazır", "Sevk Edildi",
 ];
 
+export const ORDER_STAGES = ["Üretimde", "Boyada", "Paketlemede", "Kısmi Sevk"];
+
 export const STATUS_ALIASES = {
   Boyanıyor: "Boyada",
   Paketlemede: "Üretimde",
@@ -25,6 +27,7 @@ export const STATUS_TONES = {
   Üretimde: "blue",
   Boyada: "purple",
   Paketlemede: "blue",
+  "Kısmi Sevk": "teal",
   "Üretim Tamamlandı": "green",
   "Sevke Hazır": "teal",
   "Sevk Edildi": "green",
@@ -83,101 +86,11 @@ export function calculateTotalShippedFromLogs(logs = []) {
   }, 0);
 }
 
-function parseNonNegativeInt(raw, label) {
-  if (raw === "" || raw === null || raw === undefined) {
-    return { ok: false, error: `${label} alanı boş bırakılamaz.` };
-  }
-  const num = Number(raw);
-  if (!Number.isInteger(num) || num < 0) {
-    return { ok: false, error: `${label} negatif olamaz ve tam sayı olmalıdır.` };
-  }
-  return { ok: true, value: num };
-}
-
-export function validateStageQuantities({
-  orderQty,
-  producedQty,
-  paintedQty,
-  readyToShipQty,
-  shippedQty = 0,
-}) {
-  const totalOrder = Number(orderQty ?? 0);
-  const totalShipped = Number(shippedQty ?? 0);
-
-  const pRes = parseNonNegativeInt(producedQty, "Üretildi");
-  if (!pRes.ok) return pRes;
-  const bRes = parseNonNegativeInt(paintedQty, "Boyandı");
-  if (!bRes.ok) return bRes;
-  const rRes = parseNonNegativeInt(readyToShipQty, "Sevke hazır");
-  if (!rRes.ok) return rRes;
-
-  const produced = pRes.value;
-  const painted = bRes.value;
-  const readyToShip = rRes.value;
-
-  if (produced > totalOrder) {
-    return {
-      ok: false,
-      error: `Üretilen miktar (${formatCount(produced)}), sipariş miktarını (${formatCount(totalOrder)}) geçemez.`,
-    };
-  }
-  if (painted > produced) {
-    return {
-      ok: false,
-      error: `Boyanan miktar (${formatCount(painted)}), üretilen miktarı (${formatCount(produced)}) geçemez.`,
-    };
-  }
-  if (readyToShip > painted) {
-    return {
-      ok: false,
-      error: `Sevke hazır miktar (${formatCount(readyToShip)}), boyanan miktarı (${formatCount(painted)}) geçemez.`,
-    };
-  }
-  if (totalShipped > readyToShip) {
-    return {
-      ok: false,
-      error: `Sevke hazır miktar (${formatCount(readyToShip)}), toplam sevk edilen miktardan (${formatCount(totalShipped)}) küçük olamaz.`,
-    };
-  }
-
-  return {
-    ok: true,
-    values: {
-      producedQty: produced,
-      paintedQty: painted,
-      readyToShipQty: readyToShip,
-    },
-  };
-}
-
-export function validateNewShipment({
-  orderQty,
-  readyToShipQty,
-  totalShippedQty = 0,
-  shipmentQty,
-}) {
+export function validateNewShipment({ shipmentQty }) {
   const num = Number(shipmentQty);
   if (!Number.isInteger(num) || num <= 0) {
     return { ok: false, error: "Sevk edilen adet 0'dan büyük bir tam sayı olmalıdır." };
   }
 
-  const totalOrder = Number(orderQty ?? 0);
-  const ready = Number(readyToShipQty ?? 0);
-  const shipped = Number(totalShippedQty ?? 0);
-  const nextTotal = shipped + num;
-
-  if (nextTotal > ready) {
-    return {
-      ok: false,
-      error: `Toplam sevk edilen (${formatCount(nextTotal)}), sevke hazır miktarı (${formatCount(ready)}) geçemez.`,
-    };
-  }
-  if (nextTotal > totalOrder) {
-    return {
-      ok: false,
-      error: `Toplam sevk edilen (${formatCount(nextTotal)}), sipariş miktarını (${formatCount(totalOrder)}) geçemez.`,
-    };
-  }
-
-  return { ok: true, shipmentQty: num, nextTotal };
+  return { ok: true, shipmentQty: num };
 }

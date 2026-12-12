@@ -26,6 +26,10 @@ Ardından `20261212231500_customer_material_receipt.sql` dosyasını çalıştı
 Bu migration müşteri tedarikli malzemelerde sipariş verilmeden teslim alındı
 işaretlenmesine izin verir; mevcut kayıtları ve RLS politikalarını değiştirmez.
 
+Son olarak `20261212233000_flexible_order_tracking.sql` dosyasını çalıştırın.
+Mevcut aşama adetlerini ve sevkiyat geçmişini korur; sevkiyat ve tamamlanmayı
+aşama adetlerinden bağımsız hale getirir ve çoklu sipariş aşamalarını ekler.
+
 PDF ve teknik belge ekleri için hedefli migration:
 
 - `20261212165000_attachment_security_and_storage.sql`

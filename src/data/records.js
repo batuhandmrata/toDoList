@@ -1,6 +1,7 @@
 import { supabase, supabaseConfigError } from "../supabaseClient";
 import {
   normalizeProductionStatus,
+  ORDER_STAGES,
   PRODUCTION_STATUSES,
   SAMPLE_STATUSES,
 } from "../utils/production";
@@ -493,23 +494,22 @@ export async function updateRecordStatus(type, id, status) {
   return normalizeProductionStatus(rpcResult.data, type);
 }
 
-export async function updateOrderStageQuantities(
-  orderId,
-  { producedQty, paintedQty, readyToShipQty }
-) {
+export async function setOrderStage(orderId, stage, enabled) {
+  if (!ORDER_STAGES.includes(stage) || typeof enabled !== "boolean") {
+    throw new Error("Geçersiz üretim aşaması.");
+  }
   const { client } = await getAuthenticatedClient();
-  const rpcResult = await client.rpc("update_order_stage_quantities", {
+  const rpcResult = await client.rpc("set_order_stage", {
     p_order_id: orderId,
-    p_produced_qty: producedQty,
-    p_painted_qty: paintedQty,
-    p_ready_to_ship_qty: readyToShipQty,
+    p_stage: stage,
+    p_enabled: enabled,
   });
 
   if (rpcResult.error) {
-    throw handleRpcError(rpcResult.error, "Aşama adetleri güncellenemedi.");
+    throw handleRpcError(rpcResult.error, "Üretim aşaması güncellenemedi.");
   }
   if (!rpcResult.data) {
-    throw new Error("Aşama adetleri güncellendi ancak kayıt bilgisi alınamadı.");
+    throw new Error("Üretim aşaması güncellendi ancak kayıt bilgisi alınamadı.");
   }
   return normalizeProductionStatus(rpcResult.data);
 }
