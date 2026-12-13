@@ -257,7 +257,7 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
             <p className="eyebrow">{config.label} kaydı</p>
             <h2 className="h4 mb-0" id="record-form-title">
               {reprocess
-                ? "Tekrar işleme al - yeni kayıt"
+                ? "Yeni sipariş oluştur"
                 : record
                   ? "Kaydı düzenle"
                   : `Yeni ${config.label.toLocaleLowerCase("tr-TR")} ekle`}
@@ -558,7 +558,7 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
               Vazgeç
             </button>
             <button className="btn btn-primary" disabled={saving || !materialsReady} type="submit">
-              {saving ? "Kaydediliyor..." : record ? "Değişiklikleri kaydet" : "Kaydı oluştur"}
+              {saving ? "Kaydediliyor..." : record && !reprocess ? "Değişiklikleri kaydet" : "Kaydı oluştur"}
             </button>
           </div>
         </form>

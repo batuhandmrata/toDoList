@@ -201,10 +201,12 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
       const matchesStatus = !statusFilter || (type === "orders"
         ? statusFilter === "Tamamlandı"
           ? record.is_completed
-          : statusFilter === "Aşama seçilmedi"
+          : statusFilter === "Bekliyor"
             ? !record.is_completed && stages.length === 0
-            : stages.includes(statusFilter)
-        : record.status === statusFilter);
+            : !record.is_completed && stages.includes(statusFilter)
+        : statusFilter === "Tamamlandı"
+          ? record.is_completed
+          : !record.is_completed && record.status === statusFilter);
       return matchesSearch && matchesCustomer && matchesStatus;
     });
 
@@ -423,6 +425,11 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     });
   }
 
+  function handleNewOrder(type, record) {
+    if (type === "samples") handleConvertSampleToOrder(record);
+    else handleReprocess(type, record);
+  }
+
   const activeTitle = view === "archive"
     ? `${RECORD_TYPES[archiveSubView].pluralLabel} Arşivi`
     : `Aktif ${RECORD_TYPES[view].pluralLabel}`;
@@ -581,7 +588,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
                 >
                   <option value="">Tüm üretim durumları</option>
                   {(view === "samples" || (view === "archive" && archiveSubView === "samples")
-                    ? SAMPLE_STATUSES : ["Aşama seçilmedi", ...ORDER_STAGES, "Tamamlandı"]).map((status) => (
+                    ? [...SAMPLE_STATUSES, "Tamamlandı"] : ["Bekliyor", ...ORDER_STAGES, "Tamamlandı"]).map((status) => (
                     <option key={status} value={status}>{status}</option>
                   ))}
                 </select>
@@ -647,6 +654,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
               onDetails={(type, record) => setDetailState({ type, record })}
               onDelete={handleDeleteRequest}
               onRestore={handleRestore}
+              onNewOrder={handleNewOrder}
               photoUrls={photoUrls}
               attachmentCounts={attachmentCounts}
             />
@@ -767,6 +775,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
             );
           }}
           onReprocess={handleReprocess}
+          onRestore={handleRestore}
           onConvertToOrder={handleConvertSampleToOrder}
         />
       )}

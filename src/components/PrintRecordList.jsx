@@ -36,7 +36,7 @@ export default function PrintRecordList({ type, items, sheetRef, photoUrls }) {
               const status = record.is_completed
                 ? "Tamamlandı"
                 : type === "orders"
-                  ? ORDER_STAGES.filter((stage) => (record.active_stages || []).includes(stage)).join(", ") || "Aşama seçilmedi"
+                  ? ORDER_STAGES.filter((stage) => (record.active_stages || []).includes(stage)).join(", ") || "Bekliyor"
                   : record.status || "—";
               const photoPath = getMainPhotoPath(record);
               return (

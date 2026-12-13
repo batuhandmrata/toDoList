@@ -28,6 +28,7 @@ function RecordActions({
   onUncomplete,
   onArchive,
   onRestore,
+  onNewOrder,
   onDelete,
 }) {
   const [menuPosition, setMenuPosition] = useState(null);
@@ -95,7 +96,15 @@ function RecordActions({
             onClick={() => onRestore(type, record)}
             type="button"
           >
-            Aktife al
+            Tekrar aktife al
+          </button>
+          <button
+            className="btn btn-sm btn-outline-primary"
+            disabled={busy}
+            onClick={() => onNewOrder(type, record)}
+            type="button"
+          >
+            Yeni sipariş olarak
           </button>
         </>
       ) : (
@@ -163,16 +172,17 @@ function RecordBadges({ record, type }) {
 
   return (
     <div className="record-badges">
-      {record.is_archived ? (
+      {record.is_completed ? (
+        <span className="flag-badge flag-badge-complete">Tamamlandı</span>
+      ) : record.is_archived ? (
         <span className="status-badge status-badge-archive">ARŞİV</span>
       ) : (
         <>
           {type === "orders" ? (
             stages.length > 0
               ? stages.map((stage) => <span className={`status-badge status-tone-${getStatusTone(stage)}`} key={stage}>{stage}</span>)
-              : !record.is_completed && <span className="status-badge status-tone-amber">Aşama seçilmedi</span>
+              : <span className="status-badge">Bekliyor</span>
           ) : <span className={`status-badge status-tone-${statusTone}`}>{statusLabel}</span>}
-          {record.is_completed && <span className="flag-badge flag-badge-complete">Tamamlandı</span>}
         </>
       )}
     </div>
@@ -188,6 +198,7 @@ export default function RecordTable({
   onUncomplete,
   onArchive,
   onRestore,
+  onNewOrder,
   onDelete,
   photoUrls,
   attachmentCounts,
@@ -267,7 +278,7 @@ export default function RecordTable({
           <tbody>
             {items.map(({ type, record }, index) => (
               <tr
-                className={`${record.is_completed && !record.is_archived ? "record-row-completed " : ""}${index % 2 === 1 ? "record-row-alt" : ""}`}
+                className={`${record.is_completed ? "record-row-completed " : ""}${index % 2 === 1 ? "record-row-alt" : ""}`}
                 key={`${type}-${record.id}`}
                 onClick={() => onDetails(type, record)}
                 onKeyDown={(event) => {
@@ -330,6 +341,7 @@ export default function RecordTable({
                     onDetails={onDetails}
                     onDelete={onDelete}
                     onRestore={onRestore}
+                    onNewOrder={onNewOrder}
                     record={record}
                     type={type}
                   />
@@ -343,7 +355,7 @@ export default function RecordTable({
       <div className="record-cards">
         {items.map(({ type, record }, index) => (
           <article
-            className={`record-card${record.is_completed && !record.is_archived ? " is-completed" : ""}`}
+            className={`record-card${record.is_completed ? " is-completed" : ""}`}
             key={`${type}-${record.id}`}
             onClick={() => onDetails(type, record)}
             onKeyDown={(event) => {
@@ -386,12 +398,11 @@ export default function RecordTable({
                 <h2 className="h6 mb-1">{record[RECORD_TYPES[type].nameField]}</h2>
                 <p className="record-secondary mb-0">{record.customer}</p>
               </div>
-              <DueBadge record={record} />
             </div>
             <div className="record-card-details">
               <span><strong>Adet:</strong> {record.quantity}</span>
               <span><strong>Renk:</strong> {record.color_ral || "—"}</span>
-              <span><strong>Termin:</strong> {formatDate(record.due_date)}</span>
+              <span><strong>Termin:</strong> {formatDate(record.due_date)} <DueBadge record={record} /></span>
             </div>
             <RecordBadges record={record} type={type} />
             <RecordActions
@@ -403,6 +414,7 @@ export default function RecordTable({
               onDetails={onDetails}
               onDelete={onDelete}
               onRestore={onRestore}
+              onNewOrder={onNewOrder}
               record={record}
               type={type}
             />

@@ -63,6 +63,7 @@ export default function RecordDetails({
   onClose,
   onRecordChange,
   onReprocess,
+  onRestore,
   onConvertToOrder,
 }) {
   const config = RECORD_TYPES[type];
@@ -667,12 +668,22 @@ export default function RecordDetails({
             )}
             {currentRecord.is_archived && (
               <button
+                className="btn btn-sm btn-outline-primary"
+                disabled={busy}
+                onClick={() => onRestore?.(type, currentRecord)}
+                type="button"
+              >
+                Tekrar aktife al
+              </button>
+            )}
+            {type === "orders" && currentRecord.is_archived && (
+              <button
                 className="btn btn-sm btn-primary"
                 disabled={busy}
                 onClick={() => onReprocess?.(type, currentRecord)}
                 type="button"
               >
-                Tekrar İşleme Al
+                Yeni sipariş olarak
               </button>
             )}
             <button className="btn btn-sm btn-outline-secondary" disabled={busy || printing || loadingMaterials} onClick={printRecord} type="button">
@@ -873,11 +884,13 @@ export default function RecordDetails({
               <section className="record-detail-group">
                 <h3>Üretim ve Kayıt</h3>
                 <dl className="record-detail-grid">
-                  <div><dt>Üretim Durumu</dt><dd>{currentRecord.is_archived
-                    ? "ARŞİV"
-                    : type === "orders"
-                      ? ORDER_STAGES.filter((stage) => (currentRecord.active_stages || []).includes(stage)).join(", ") || (currentRecord.is_completed ? "Tamamlandı" : "Aşama seçilmedi")
-                      : (currentRecord.status || "—")}</dd></div>
+                  <div><dt>Üretim Durumu</dt><dd>{currentRecord.is_completed
+                    ? "Tamamlandı"
+                    : currentRecord.is_archived
+                      ? "ARŞİV"
+                      : type === "orders"
+                        ? ORDER_STAGES.filter((stage) => (currentRecord.active_stages || []).includes(stage)).join(", ") || "Bekliyor"
+                        : (currentRecord.status || "—")}</dd></div>
                   <div>
                     <dt>Kayıt İşaretleri</dt>
                     <dd>{currentRecord.is_completed ? "Tamamlandı" : "Tamamlanmadı"} · {currentRecord.is_archived ? "Arşivde" : "Aktif"}</dd>
