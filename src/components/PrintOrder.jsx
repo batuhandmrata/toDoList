@@ -79,7 +79,7 @@ export default function PrintOrder({ type, record, materials, photoUrls, shipmen
 
           <section className="print-order-section print-material-section">
             <h2>Malzeme Dökümü</h2>
-            <table className={type === "orders" ? "print-order-materials" : undefined}>
+            <table>
               <thead>
                 <tr>
                   <th>Sıra</th>
@@ -87,7 +87,6 @@ export default function PrintOrder({ type, record, materials, photoUrls, shipmen
                   <th>Malzeme türü</th>
                   <th>Ölçü</th>
                   <th>Miktar</th>
-                  {type === "orders" && <th>Müşteri Tedariki</th>}
                 </tr>
               </thead>
               <tbody>
@@ -98,12 +97,11 @@ export default function PrintOrder({ type, record, materials, photoUrls, shipmen
                     <td>{row.material_type || "—"}</td>
                     <td>{row.measure || "—"}</td>
                     <td>{row.quantity}</td>
-                    {type === "orders" && <td>{row.is_customer_supplied ? "Evet" : "—"}</td>}
                   </tr>
                 ))}
                 {materials.length === 0 && Array.from({ length: 4 }, (_, index) => (
                   <tr className="print-blank-row" key={`blank-${index}`}>
-                    {Array.from({ length: type === "orders" ? 6 : 5 }, (_, cell) => <td key={cell} />)}
+                    {Array.from({ length: 5 }, (_, cell) => <td key={cell} />)}
                   </tr>
                 ))}
               </tbody>

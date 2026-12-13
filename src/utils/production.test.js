@@ -42,6 +42,8 @@ test("sevkiyatlar aşama ön koşulu ve sipariş üst sınırı olmadan toplanı
 test("termin ve İstanbul tarihi mevcut davranışı korur", () => {
   assert.equal(getTodayInIstanbul(new Date("2026-12-12T21:30:00Z")), "2026-12-13");
   assert.equal(getDueInfo({ due_date: "2026-12-10", status: "Üretimde" }, "2026-12-12").label, "2 gün gecikti");
-  assert.equal(getDueInfo({ due_date: "2026-12-01", status: "Sevk Edildi" }, "2026-12-12"), null);
-  assert.equal(getDueInfo({ due_date: "2026-12-10", status: "Sevk Edildi", is_completed: false }, "2026-12-12", "orders").label, "2 gün gecikti");
+  assert.equal(getDueInfo({ due_date: "2026-12-10", status: "Sevk Edildi", is_completed: false }, "2026-12-12").label, "2 gün gecikti");
+  assert.equal(getDueInfo({ due_date: "2026-12-14T00:00:00Z", is_completed: false }, "2026-12-12").label, "2 gün kaldı");
+  assert.equal(getDueInfo({ due_date: "2026-12-10", is_completed: true }, "2026-12-12"), null);
+  assert.equal(getDueInfo({ due_date: "2026-12-10", is_archived: true }, "2026-12-12"), null);
 });

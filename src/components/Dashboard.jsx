@@ -14,6 +14,7 @@ import { ORDER_STAGES } from "../utils/production";
 import RecordDetails from "./RecordDetails";
 import RecordForm from "./RecordForm";
 import RecordTable from "./RecordTable";
+import PrintRecordList from "./PrintRecordList";
 import { getTodayInIstanbul } from "../utils/dates";
 
 const VIEWS = ["orders", "samples", "archive"];
@@ -70,6 +71,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   const [toasts, setToasts] = useState([]);
   const [archiveSubView, setArchiveSubView] = useState("orders");
   const mutationLock = useRef(false);
+  const listPrintRef = useRef(null);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -293,9 +295,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   function handleRestore(type, record) {
     void runMutation(
       () =>
-        updateRecordFlags(type, record.id, type === "orders"
-          ? { is_archived: false }
-          : { is_completed: false, is_archived: false }),
+        updateRecordFlags(type, record.id, { is_completed: false, is_archived: false }),
       `${RECORD_TYPES[type].label} tekrar aktif hale getirildi.`,
       type
     );
@@ -419,6 +419,14 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     ? `${RECORD_TYPES[archiveSubView].pluralLabel} Arşivi`
     : `Aktif ${RECORD_TYPES[view].pluralLabel}`;
 
+  function printList() {
+    const sheet = listPrintRef.current;
+    if (!sheet) return;
+    const availableHeight = sheet.offsetWidth * (267 / 180);
+    sheet.style.setProperty("--list-scale", Math.min(1, availableHeight / sheet.offsetHeight));
+    window.print();
+  }
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -495,14 +503,19 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
             <div>
               <h2 id="records-title">{activeTitle} ({filteredItems.length})</h2>
             </div>
-            {view !== "archive" && (
-              <button
-                className="btn btn-primary new-record-button"
-                onClick={() => setFormState({ type: view, record: null })}
-                type="button"
-              >
-                <i aria-hidden="true" className="bi bi-plus-lg" /> Yeni {RECORD_TYPES[view].label.toLocaleLowerCase("tr-TR")}
-              </button>
+            {view !== "archive" && !detailState && !formState && (
+              <div className="records-heading-actions">
+                <button className="btn btn-outline-secondary" disabled={loading || Boolean(loadError) || !records[view].some((record) => !record.is_archived)} onClick={printList} type="button">
+                  <i aria-hidden="true" className="bi bi-printer" /> Tümünü PDF / Yazdır
+                </button>
+                <button
+                  className="btn btn-primary new-record-button"
+                  onClick={() => setFormState({ type: view, record: null })}
+                  type="button"
+                >
+                  <i aria-hidden="true" className="bi bi-plus-lg" /> Yeni {RECORD_TYPES[view].label.toLocaleLowerCase("tr-TR")}
+                </button>
+              </div>
             )}
           </div>
 
@@ -617,6 +630,14 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           <span>MOD DISPLAY · Üretim Takip</span>
         </footer>
       </main>
+
+      {view !== "archive" && (
+        <PrintRecordList
+          items={sortByDueDate(records[view].filter((record) => !record.is_archived).map((record) => ({ record })), sortDirection)}
+          sheetRef={listPrintRef}
+          type={view}
+        />
+      )}
 
       <div className="toast-stack" aria-live="polite" aria-atomic="false">
         {toasts.map((toast) => (

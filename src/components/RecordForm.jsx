@@ -56,6 +56,7 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
     JSON.stringify(getInitialValues(type, record))
   );
   const [materials, setMaterials] = useState([]);
+  const [materialsReady, setMaterialsReady] = useState(() => !record?.id && !(reprocess && (record?.source_order_id || record?.source_sample_id)));
   const [photoFiles, setPhotoFiles] = useState([null, null, null]);
   const [photoPreviews, setPhotoPreviews] = useState([null, null, null]);
   const [retainedPhotoPaths, setRetainedPhotoPaths] = useState(
@@ -77,10 +78,13 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
     let active = true;
     loadMaterials(sourceType, sourceId)
       .then((rows) => {
-        if (active) setMaterials(rows);
+        if (active) {
+          setMaterials(rows);
+          setMaterialsReady(true);
+        }
       })
-      .catch(() => {
-        if (active) setMaterials([]);
+      .catch((loadError) => {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Kaynak malzemeler yüklenemedi.");
       });
 
     if (reprocess) {
@@ -154,6 +158,7 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (!materialsReady) return;
     setError("");
 
     const quantity = Number(values.quantity);
@@ -308,22 +313,6 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
               >
                 Sil
               </button>
-              {type === "orders" && (
-                <label className="customer-supply-check">
-                  <input
-                    checked={Boolean(row.is_customer_supplied)}
-                    onChange={(event) => {
-                      if (!reprocess && !event.target.checked && row.is_received && !row.is_ordered) {
-                        setError("Müşteri tedarikini kaldırmadan önce teslim alındı işaretini kaldırın.");
-                        return;
-                      }
-                      updateMaterialRow(index, "is_customer_supplied", event.target.checked);
-                    }}
-                    type="checkbox"
-                  />
-                  Müşteri tedarik edecek
-                </label>
-              )}
             </div>
           ))}
           <button className="btn btn-sm btn-outline-secondary" onClick={addMaterialRow} type="button">
@@ -568,7 +557,7 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
             >
               Vazgeç
             </button>
-            <button className="btn btn-primary" disabled={saving} type="submit">
+            <button className="btn btn-primary" disabled={saving || !materialsReady} type="submit">
               {saving ? "Kaydediliyor..." : record ? "Değişiklikleri kaydet" : "Kaydı oluştur"}
             </button>
           </div>

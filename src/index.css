@@ -319,6 +319,13 @@ textarea {
   flex-shrink: 0;
 }
 
+.records-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
 .new-record-button {
   display: inline-flex;
   align-items: center;
@@ -1403,6 +1410,9 @@ textarea {
 }
 
 .record-photo-lightbox-stage > img {
+  position: absolute;
+  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
   max-width: none;
@@ -1699,22 +1709,6 @@ textarea {
 .material-read-table td.customer-supply-column,
 .material-read-table th.customer-supply-column {
   width: 135px;
-}
-
-.customer-supply-check {
-  grid-column: 1 / -1;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  color: #526579;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-
-.customer-supply-check input {
-  width: 18px;
-  height: 18px;
-  accent-color: #ed7a32;
 }
 
 .material-row-order {
@@ -2287,6 +2281,75 @@ textarea {
   display: none;
 }
 
+.print-list-page {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 210mm;
+  height: 297mm;
+  visibility: hidden;
+  color: #0f172a;
+  font: 10px Arial, sans-serif;
+}
+
+.print-list-sheet {
+  position: absolute;
+  top: 15mm;
+  left: 15mm;
+  width: 180mm;
+  transform-origin: top left;
+}
+
+.print-list-header {
+  display: flex;
+  align-items: center;
+  gap: 6mm;
+  margin-bottom: 5mm;
+  border-bottom: 1px solid #cbd5e1;
+  padding-bottom: 3mm;
+}
+
+.print-list-header img {
+  width: 35mm;
+  height: 14mm;
+  object-fit: contain;
+}
+
+.print-list-header h1 {
+  margin: 0 0 1mm;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.print-list-header p {
+  margin: 0;
+  color: #64748b;
+}
+
+.print-list-sheet table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.print-list-sheet th,
+.print-list-sheet td {
+  border: 1px solid #cbd5e1;
+  padding: 1.4mm 1mm;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.print-list-sheet th {
+  background: #f1f5f9;
+  text-align: left;
+}
+
+.print-list-sheet footer {
+  margin-top: 4mm;
+  color: #64748b;
+}
+
 .attachment-manager {
   margin-top: 1.35rem;
   padding-top: 1rem;
@@ -2779,6 +2842,17 @@ textarea {
     print-color-adjust: exact;
   }
 
+  .print-list-page {
+    position: relative;
+    left: auto;
+    overflow: hidden;
+    visibility: visible;
+  }
+
+  .print-list-sheet {
+    transform: scale(var(--list-scale, 1));
+  }
+
   .app-header,
   .dashboard-container,
   .detail-tabs,
@@ -2999,19 +3073,6 @@ textarea {
 
   .print-material-section th:nth-child(5) {
     width: 20mm;
-  }
-
-  .print-order-materials th:nth-child(3),
-  .print-order-materials th:nth-child(4) {
-    width: 28mm;
-  }
-
-  .print-order-materials th:nth-child(5) {
-    width: 16mm;
-  }
-
-  .print-order-materials th:nth-child(6) {
-    width: 26mm;
   }
 
   .print-blank-row {

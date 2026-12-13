@@ -663,7 +663,7 @@ export default function RecordDetails({
                 Düzenle
               </button>
             )}
-            {type === "samples" && !currentRecord.is_archived && (
+            {type === "samples" && (
               <button
                 className="btn btn-sm btn-primary"
                 disabled={busy}
@@ -953,7 +953,7 @@ export default function RecordDetails({
                         <>
                           <th>Sipariş Verildi</th>
                           <th className="customer-supply-column">Müşteri Tedariki</th>
-                          <th>Teslim Alındı</th>
+                          <th>Teslim Alındı / Stokta</th>
                         </>
                       )}
                     </tr>
@@ -990,7 +990,7 @@ export default function RecordDetails({
                                 <span>Müşteri tedarik edecek</span>
                               </label>
                             </td>
-                            <td data-label="Teslim alındı">
+                            <td data-label="Teslim alındı / Stokta">
                               <label className="supply-check supply-check-read">
                                 <input
                                   checked={Boolean(row.is_received)}
@@ -998,7 +998,7 @@ export default function RecordDetails({
                                   onChange={(event) => handleSupplyStatusChange(index, "is_received", event.target.checked)}
                                   type="checkbox"
                                 />
-                                <span>Teslim alındı</span>
+                                <span>Teslim alındı / Stokta</span>
                               </label>
                             </td>
                           </>
@@ -1086,23 +1086,6 @@ export default function RecordDetails({
                       >
                         Sil
                       </button>
-                      {type === "orders" && (
-                        <label className="customer-supply-check">
-                          <input
-                            checked={Boolean(row.is_customer_supplied)}
-                            disabled={busy}
-                            onChange={(event) => {
-                              if (!event.target.checked && row.is_received && !row.is_ordered) {
-                                setMaterialError("Müşteri tedarikini kaldırmadan önce teslim alındı işaretini kaldırın.");
-                                return;
-                              }
-                              updateMaterialRow(index, "is_customer_supplied", event.target.checked);
-                            }}
-                            type="checkbox"
-                          />
-                          Müşteri tedarik edecek
-                        </label>
-                      )}
                     </div>
                   ))}
                 </div>
@@ -1491,7 +1474,6 @@ export default function RecordDetails({
                       <th>Malzeme türü</th>
                       <th>Ölçü</th>
                       <th>Miktar</th>
-                      {type === "orders" && <th>Müşteri Tedariki</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -1502,7 +1484,6 @@ export default function RecordDetails({
                         <td>{row.material_type || "—"}</td>
                         <td>{row.measure || "—"}</td>
                         <td>{row.quantity}</td>
-                        {type === "orders" && <td data-label="Müşteri tedariki">{row.is_customer_supplied ? "Evet" : "—"}</td>}
                       </tr>
                     ))}
                   </tbody>

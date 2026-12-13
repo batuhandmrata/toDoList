@@ -41,18 +41,18 @@ export function formatTimestamp(timestamp) {
   }).format(date);
 }
 
-export function getDueInfo(record, today = getTodayInIstanbul(), type) {
+export function getDueInfo(record, today = getTodayInIstanbul()) {
   if (
     !record ||
     record.is_completed ||
     record.is_archived ||
-    (type !== "orders" && record.status === "Sevk Edildi") ||
     !record.due_date
   ) {
     return null;
   }
 
-  const dueTime = Date.parse(`${record.due_date}T00:00:00Z`);
+  const datePart = String(record.due_date).match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  const dueTime = Date.parse(`${datePart}T00:00:00Z`);
   const todayTime = Date.parse(`${today}T00:00:00Z`);
   if (Number.isNaN(dueTime) || Number.isNaN(todayTime)) {
     return null;

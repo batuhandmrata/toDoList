@@ -4,8 +4,8 @@ import { RECORD_TYPES } from "../data/records";
 import { formatDate, getDueInfo } from "../utils/dates";
 import { getStatusTone, ORDER_STAGES } from "../utils/production";
 
-function DueBadge({ record, type }) {
-  const dueInfo = getDueInfo(record, undefined, type);
+function DueBadge({ record }) {
+  const dueInfo = getDueInfo(record);
   if (!dueInfo) {
     return <span className="text-secondary">—</span>;
   }
@@ -319,7 +319,7 @@ export default function RecordTable({
                 <td>{record.color_ral || "—"}</td>
                 <td>
                   <div>{formatDate(record.due_date)}</div>
-                  <DueBadge record={record} type={type} />
+                  <DueBadge record={record} />
                 </td>
                 <td><RecordBadges record={record} type={type} /></td>
                 <td className="text-end" onClick={(event) => event.stopPropagation()}>
@@ -391,7 +391,7 @@ export default function RecordTable({
                 <h2 className="h6 mb-1">{record[RECORD_TYPES[type].nameField]}</h2>
                 <p className="record-secondary mb-0">{record.customer}</p>
               </div>
-              <DueBadge record={record} type={type} />
+              <DueBadge record={record} />
             </div>
             <div className="record-card-details">
               <span><strong>Adet:</strong> {record.quantity}</span>

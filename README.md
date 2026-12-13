@@ -69,6 +69,9 @@ herhangi bir aşama ön koşulu olmadan kaydedilir; toplam geçmişten hesaplan�
 fazla sevkiyat engellenmez. Tamamlama ve arşivleme sevkiyat miktarından
 bağımsızdır. Üretim notları durum değişikliğinden bağımsızdır. Numuneler kendi
 basit durum ve not akışını kullanmaya devam eder.
+Siparişler ve Numuneler ekranlarındaki **Tümünü PDF / Yazdır** düğmesi,
+filtrelerden bağımsız olarak arşivlenmemiş kayıtların özetini tek A4 sayfasına
+sığdırır. Kayıt sayısı arttıkça yazılar küçülebilir.
 Gerekli SQL sırası ve güvenli ön kontroller için `supabase/migrations/README.md`
 dosyasına bakın.
 Sipariş ve numune sorguları giriş yapmış Supabase istemcisiyle çalışır; veritabanı
