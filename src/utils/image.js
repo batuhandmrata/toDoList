@@ -1,3 +1,11 @@
+export function getMainPhotoPath(record) {
+  const slots = [1, 2, 3];
+  const slot = slots.includes(record.main_photo_slot) && record[`photo_${record.main_photo_slot}_path`]
+    ? record.main_photo_slot
+    : slots.find((item) => record[`photo_${item}_path`]);
+  return slot ? record[`photo_${slot}_path`] : null;
+}
+
 export async function compressImage(file, options = {}) {
   if (!file.type.startsWith("image/")) {
     throw new Error("Seçilen dosya bir resim değil.");

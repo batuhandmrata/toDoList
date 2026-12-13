@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { RECORD_TYPES } from "../data/records";
 import { formatDate, getDueInfo } from "../utils/dates";
+import { getMainPhotoPath } from "../utils/image";
 import { getStatusTone, ORDER_STAGES } from "../utils/production";
 
 function DueBadge({ record }) {
@@ -281,10 +282,7 @@ export default function RecordTable({
                 <td><span className="record-order-index">{index + 1}</span></td>
                 <td onClick={(event) => event.stopPropagation()}>
                   {(() => {
-                    const slot = record.main_photo_slot && [1,2,3].includes(record.main_photo_slot)
-                      ? record.main_photo_slot
-                      : [1,2,3].find((item) => record[`photo_${item}_path`]);
-                    const path = slot ? record[`photo_${slot}_path`] : null;
+                    const path = getMainPhotoPath(record);
                     const url = path ? photoUrls?.[path] : null;
                     return url ? (
                       <button
@@ -360,10 +358,7 @@ export default function RecordTable({
             <span className="record-order-index record-order-index-mobile">{index + 1}</span>
             <div className="record-card-heading">
               {(() => {
-                const slot = record.main_photo_slot && [1,2,3].includes(record.main_photo_slot)
-                  ? record.main_photo_slot
-                  : [1,2,3].find((item) => record[`photo_${item}_path`]);
-                const path = slot ? record[`photo_${slot}_path`] : null;
+                const path = getMainPhotoPath(record);
                 const url = path ? photoUrls?.[path] : null;
                 return url ? (
                   <button

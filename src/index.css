@@ -18,7 +18,6 @@
 }
 
 body {
-  min-width: 320px;
   min-height: 100vh;
   margin: 0;
   background: #f3f6f9;
@@ -501,6 +500,11 @@ textarea {
 .due-badge-warning {
   background: #fff3d4;
   color: #94610a;
+}
+
+.due-badge-success {
+  background: #dcfce7;
+  color: #166534;
 }
 
 .due-badge-muted {
@@ -2305,7 +2309,7 @@ textarea {
   align-items: center;
   gap: 6mm;
   margin-bottom: 5mm;
-  border-bottom: 1px solid #cbd5e1;
+  border-bottom: 2px solid #ed7a32;
   padding-bottom: 3mm;
 }
 
@@ -2335,14 +2339,30 @@ textarea {
 .print-list-sheet th,
 .print-list-sheet td {
   border: 1px solid #cbd5e1;
-  padding: 1.4mm 1mm;
+  padding: 1mm 0.8mm;
   overflow-wrap: anywhere;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 .print-list-sheet th {
   background: #f1f5f9;
+  color: #334155;
   text-align: left;
+}
+
+.print-list-sheet tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+.print-list-photo {
+  display: block;
+  width: 100%;
+  height: 11mm;
+  object-fit: contain;
+}
+
+.print-list-note {
+  white-space: pre-wrap;
 }
 
 .print-list-sheet footer {
@@ -2665,11 +2685,20 @@ textarea {
   }
 
   .detail-header-actions {
-    align-items: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
   }
 
-  .detail-header-actions .btn-outline-secondary {
-    max-width: 74px;
+  .detail-tabs {
+    flex-wrap: wrap;
+    margin: 0 0 1rem;
+    overflow: visible;
+  }
+
+  .detail-tab {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.6rem 0.4rem;
   }
   .app-header-inner,
   .dashboard-container {

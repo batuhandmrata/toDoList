@@ -30,6 +30,11 @@ Son olarak `20261212233000_flexible_order_tracking.sql` dosyasını çalıştır
 Mevcut aşama adetlerini ve sevkiyat geçmişini korur; sevkiyat ve tamamlanmayı
 aşama adetlerinden bağımsız hale getirir ve çoklu sipariş aşamalarını ekler.
 
+Ardından `20261213180000_stock_and_order_delete.sql` dosyası, stok işaretinin
+tedarik durumundan bağımsız kullanılmasını ve sevkiyatlı siparişlerin mevcut
+silme yetkileriyle silinebilmesini sağlar. Kayıtları veya RLS politikalarını
+değiştirmez.
+
 PDF ve teknik belge ekleri için hedefli migration:
 
 - `20261212165000_attachment_security_and_storage.sql`

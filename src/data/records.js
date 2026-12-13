@@ -713,12 +713,6 @@ export async function saveMaterialRows(type, recordId, rows) {
   )) {
     throw new Error("Parça adı ve pozitif tam sayı adet gereklidir.");
   }
-  if (type === "orders" && cleaned.some((row) =>
-    row.is_received && !row.is_ordered && !row.is_customer_supplied
-  )) {
-    throw new Error("Teslim alınan malzeme sipariş edilmiş veya müşteri tedariki olarak işaretlenmiş olmalıdır.");
-  }
-
   const existing = await unwrap(
     client.from(table).select("id").eq(foreignKey, recordId),
     "Mevcut malzeme satırları okunamadı."
@@ -773,9 +767,6 @@ export async function updateMaterialSupplyStatus(type, rowId, field, checked) {
     [field]: Boolean(checked),
     updated_at: new Date().toISOString(),
   };
-  if (field === "is_ordered" && !checked) {
-    payload.is_received = false;
-  }
   const result = await client
     .from("order_materials")
     .update(payload)
@@ -1067,7 +1058,6 @@ export async function deleteAttachment(attachment) {
 export async function deleteRecord(type, recordId) {
   const { client } = await getAuthenticatedClient();
   const config = getRecordConfig(type);
-  const foreignKey = type === "orders" ? "order_id" : "sample_id";
 
   const record = await unwrap(
     client.from(config.table).select("*").eq("id", recordId).single(),
@@ -1077,28 +1067,31 @@ export async function deleteRecord(type, recordId) {
   const photoPaths = [1, 2, 3]
     .map((slot) => record[`photo_${slot}_path`])
     .filter(Boolean);
-
-  await unwrap(
-    client.from("production_logs").delete().eq(foreignKey, recordId),
-    "İlişkili üretim geçmişi silinemedi."
-  );
-
-  const materialsTable =
-    type === "orders" ? "order_materials" : "sample_materials";
-  await unwrap(
-    client.from(materialsTable).delete().eq(foreignKey, recordId),
-    "İlişkili malzeme dökümü silinemedi."
-  );
+  const attachments = await loadAttachments(type, recordId);
+  const documentPaths = attachments.map((attachment) => attachment.storage_path).filter(Boolean);
 
   await unwrap(
     client.from(config.table).delete().eq("id", recordId).select("id").single(),
     "Kayıt kalıcı olarak silinemedi."
   );
 
-  if (photoPaths.length) {
-    await supabase.storage
-      .from(STORAGE_BUCKET)
-      .remove(photoPaths)
-      .catch(() => null);
+  const cleanupErrors = [];
+  for (const [bucket, paths] of [[STORAGE_BUCKET, photoPaths], ["mod-display-documents", documentPaths]]) {
+    if (!paths.length) continue;
+    const safePaths = paths.filter((path) => path.includes(`/${type}/${recordId}/`));
+    if (safePaths.length !== paths.length) {
+      cleanupErrors.push(`${bucket}: kayıtla eşleşmeyen dosya yolları temizlenmedi.`);
+    }
+    if (!safePaths.length) continue;
+    try {
+      const { data, error } = await client.storage.from(bucket).remove(safePaths);
+      if (error) cleanupErrors.push(`${bucket}: ${error.message}`);
+      else if (!data || data.length !== safePaths.length) {
+        cleanupErrors.push(`${bucket}: bazı dosyaların silindiği doğrulanamadı.`);
+      }
+    } catch (error) {
+      cleanupErrors.push(`${bucket}: ${error instanceof Error ? error.message : "dosyalar silinemedi."}`);
+    }
   }
+  return { cleanupErrors };
 }

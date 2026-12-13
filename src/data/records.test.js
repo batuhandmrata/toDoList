@@ -8,6 +8,7 @@ let client;
 let rows;
 let updates;
 let failUpdate;
+let failDelete = false;
 
 before(async () => {
   server = await createServer({
@@ -31,6 +32,9 @@ before(async () => {
       if (action === "update" && failUpdate) {
         return { data: null, error: { code: "42501", message: "denied" } };
       }
+      if (action === "delete" && failDelete) {
+        return { data: null, error: { code: "42501", message: "denied" } };
+      }
       let matches = rows[table].filter((row) => filters.every(([key, value]) => row[key] === value));
       if (action === "insert") {
         matches = [{ ...payload, id: "new" }];
@@ -38,6 +42,8 @@ before(async () => {
       } else if (action === "update") {
         updates.push({ ...payload });
         matches.forEach((row) => Object.assign(row, payload));
+      } else if (action === "delete") {
+        rows[table] = rows[table].filter((row) => !matches.includes(row));
       }
       return { data: matches.map((row) => ({ ...row })), error: null };
     }
@@ -47,6 +53,7 @@ before(async () => {
       eq: (key, value) => { filters.push([key, value]); return builder; },
       update: (value) => { action = "update"; payload = value; return builder; },
       insert: (value) => { action = "insert"; payload = value; return builder; },
+      delete: () => { action = "delete"; return builder; },
       single: async () => { const result = execute(); return { ...result, data: result.data?.[0] ?? null }; },
       then: (resolve) => resolve(execute()),
     };
@@ -111,14 +118,18 @@ test("müşteri tedarikli malzeme sipariş verilmeden teslim alınabilir ve düz
   assert.equal(edited.is_ordered, false);
 });
 
-test("tedarik kaynağı olmayan teslim alınmış malzeme sessizce değiştirilmez", async () => {
+test("stokta olan malzeme sipariş ve müşteri tedarikinden bağımsız korunur", async () => {
   rows = { order_materials: [], sample_materials: [] };
   updates = [];
   failUpdate = false;
-  await assert.rejects(records.saveMaterialRows("orders", "order", [{
+  const [created] = await records.saveMaterialRows("orders", "order", [{
     part_name: "Tel", quantity: 1, is_received: true,
-  }]), /sipariş edilmiş veya müşteri tedariki/);
-  assert.equal(rows.order_materials.length, 0);
+  }]);
+  assert.equal(created.is_received, true);
+  assert.equal(created.is_ordered, false);
+  assert.equal(created.is_customer_supplied, false);
+  await records.updateMaterialSupplyStatus("orders", created.id, "is_ordered", false);
+  assert.equal(rows.order_materials[0].is_received, true);
 });
 
 test("tedarik işareti kaydedilemediğinde hata döndürülür", async () => {
@@ -130,4 +141,33 @@ test("tedarik işareti kaydedilemediğinde hata döndürülür", async () => {
     /RLS politikası/
   );
   assert.equal(rows.order_materials[0].is_customer_supplied, false);
+});
+
+test("sipariş silinemediğinde ilişkili veriler ve dosyalar silinmez", async () => {
+  rows = {
+    orders: [{ id: "order", photo_1_path: "user/orders/order/photo.webp" }],
+    record_attachments: [{ order_id: "order", storage_path: "user/orders/order/doc.pdf" }],
+    order_materials: [{ order_id: "order", id: "material" }],
+    production_logs: [{ order_id: "order", id: "log" }],
+  };
+  let storageCalls = 0;
+  client.storage.from = () => ({ remove: async () => { storageCalls += 1; return { error: null }; } });
+  failDelete = true;
+  await assert.rejects(records.deleteRecord("orders", "order"), /RLS politikası/);
+  failDelete = false;
+  assert.equal(rows.order_materials.length, 1);
+  assert.equal(rows.production_logs.length, 1);
+  assert.equal(rows.record_attachments.length, 1);
+  assert.equal(storageCalls, 0);
+});
+
+test("sipariş silindikten sonra dosya temizleme hatası bildirilir", async () => {
+  rows = {
+    orders: [{ id: "order", photo_1_path: "user/orders/order/photo.webp" }],
+    record_attachments: [],
+  };
+  client.storage.from = () => ({ remove: async () => ({ error: { message: "denied" } }) });
+  const result = await records.deleteRecord("orders", "order");
+  assert.equal(rows.orders.length, 0);
+  assert.match(result.cleanupErrors[0], /denied/);
 });

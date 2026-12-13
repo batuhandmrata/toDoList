@@ -16,6 +16,7 @@ import RecordForm from "./RecordForm";
 import RecordTable from "./RecordTable";
 import PrintRecordList from "./PrintRecordList";
 import { getTodayInIstanbul } from "../utils/dates";
+import { getMainPhotoPath } from "../utils/image";
 
 const VIEWS = ["orders", "samples", "archive"];
 const VIEW_LABELS = {
@@ -68,6 +69,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   const [deleteState, setDeleteState] = useState(null);
   const [photoUrls, setPhotoUrls] = useState({});
   const [attachmentCounts, setAttachmentCounts] = useState({});
+  const [printingList, setPrintingList] = useState(false);
   const [toasts, setToasts] = useState([]);
   const [archiveSubView, setArchiveSubView] = useState("orders");
   const mutationLock = useRef(false);
@@ -311,13 +313,19 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     setBusy(true);
     setActionError("");
     try {
-      await deleteRecord(type, record.id);
+      const { cleanupErrors } = await deleteRecord(type, record.id);
       setRecords((current) => ({
         ...current,
         [type]: current[type].filter((item) => item.id !== record.id),
       }));
       setDeleteState(null);
-      showToast(`${RECORD_TYPES[type].label} kalıcı olarak silindi.`);
+      if (cleanupErrors.length) {
+        const message = `Kayıt silindi ancak bazı dosyalar Storage'dan silinemedi: ${cleanupErrors.join(" ")}`;
+        setActionError(message);
+        showToast(message, "danger");
+      } else {
+        showToast(`${RECORD_TYPES[type].label} kalıcı olarak silindi.`);
+      }
     } catch (error) {
       const message =
         error instanceof Error
@@ -419,12 +427,31 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     ? `${RECORD_TYPES[archiveSubView].pluralLabel} Arşivi`
     : `Aktif ${RECORD_TYPES[view].pluralLabel}`;
 
-  function printList() {
+  async function printList() {
     const sheet = listPrintRef.current;
-    if (!sheet) return;
-    const availableHeight = sheet.offsetWidth * (267 / 180);
-    sheet.style.setProperty("--list-scale", Math.min(1, availableHeight / sheet.offsetHeight));
-    window.print();
+    if (!sheet || printingList) return;
+    setPrintingList(true);
+    setActionError("");
+    try {
+      const paths = filteredItems.map(({ record }) => getMainPhotoPath(record)).filter(Boolean);
+      if (paths.some((path) => !photoUrls[path])) {
+        throw new Error("Liste fotoğrafları henüz yüklenemedi. Lütfen tekrar deneyin.");
+      }
+      await Promise.all([...sheet.querySelectorAll(".print-list-photo")].map(async (image) => {
+        try {
+          await image.decode();
+        } catch {
+          throw new Error("Liste fotoğraflarından biri yazdırma için yüklenemedi.");
+        }
+      }));
+      const availableHeight = sheet.offsetWidth * (267 / 180);
+      sheet.style.setProperty("--list-scale", Math.min(1, availableHeight / sheet.offsetHeight));
+      window.print();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Liste yazdırılmak üzere hazırlanamadı.");
+    } finally {
+      setPrintingList(false);
+    }
   }
 
   return (
@@ -503,10 +530,10 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
             <div>
               <h2 id="records-title">{activeTitle} ({filteredItems.length})</h2>
             </div>
-            {view !== "archive" && !detailState && !formState && (
+            {view !== "archive" && (
               <div className="records-heading-actions">
-                <button className="btn btn-outline-secondary" disabled={loading || Boolean(loadError) || !records[view].some((record) => !record.is_archived)} onClick={printList} type="button">
-                  <i aria-hidden="true" className="bi bi-printer" /> Tümünü PDF / Yazdır
+                <button className="btn btn-outline-secondary" disabled={loading || printingList || Boolean(loadError) || !filteredItems.length} onClick={printList} type="button">
+                  <i aria-hidden="true" className="bi bi-printer" /> {printingList ? "Hazırlanıyor..." : "Listeyi PDF / Yazdır"}
                 </button>
                 <button
                   className="btn btn-primary new-record-button"
@@ -631,9 +658,10 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
         </footer>
       </main>
 
-      {view !== "archive" && (
+      {view !== "archive" && !detailState && !formState && (
         <PrintRecordList
-          items={sortByDueDate(records[view].filter((record) => !record.is_archived).map((record) => ({ record })), sortDirection)}
+          items={filteredItems}
+          photoUrls={photoUrls}
           sheetRef={listPrintRef}
           type={view}
         />
