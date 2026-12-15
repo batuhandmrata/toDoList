@@ -423,7 +423,7 @@ export default function RecordTable({
       </div>
       {preview && (
         <div
-          className="lightbox-backdrop"
+          className="lightbox-backdrop photo-lightbox-backdrop"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setPreview(null);
           }}

@@ -251,7 +251,7 @@ export default function PhotoManager({ type, record, onChange }) {
 
       {preview && (
         <div
-          className="lightbox-backdrop"
+          className="lightbox-backdrop photo-lightbox-backdrop"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setPreview(null);
           }}

@@ -1382,14 +1382,25 @@ textarea {
   transform: scale(1.06);
 }
 
-.record-photo-lightbox {
+.lightbox.record-photo-lightbox {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 0.65rem;
-  max-width: min(92vw, 1100px);
-  max-height: 92vh;
+  width: min(100%, 1000px);
+  height: min(82vh, 860px);
+  height: min(82dvh, 860px);
+  max-width: 100%;
+  max-height: calc(100vh - 3rem);
+  max-height: calc(100dvh - 3rem);
   padding: 0.8rem;
   border-radius: 0.8rem;
   background: #fff;
+}
+
+.lightbox.record-photo-lightbox .btn-close {
+  top: 0.2rem;
+  right: 0.2rem;
 }
 
 .record-photo-lightbox-title {
@@ -1397,8 +1408,22 @@ textarea {
   align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
+  min-width: 0;
+  padding-right: 2rem;
   color: #26394b;
   font-size: 0.9rem;
+}
+
+.record-photo-lightbox-title > :first-child {
+  min-width: 0;
+  max-height: min(25vh, 12rem);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.record-photo-lightbox-title > span:last-child {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .record-photo-lightbox-title > div {
@@ -1418,8 +1443,9 @@ textarea {
 
 .record-photo-lightbox-stage {
   position: relative;
-  width: min(84vw, 980px);
-  height: min(70vh, 720px);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -1467,7 +1493,8 @@ textarea {
   display: flex;
   justify-content: center;
   gap: 0.45rem;
-  max-width: 84vw;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
 }
 
@@ -2846,12 +2873,14 @@ textarea {
   .attachment-actions .btn {
     flex: 1;
   }
-  .record-photo-lightbox {
-    width: 100%;
+  .photo-lightbox-backdrop {
+    padding: 0.5rem;
   }
-  .record-photo-lightbox-stage {
-    width: calc(100vw - 2.4rem);
-    height: 58vh;
+  .lightbox.record-photo-lightbox {
+    height: min(84vh, 860px);
+    height: min(84dvh, 860px);
+    max-height: calc(100vh - 1rem);
+    max-height: calc(100dvh - 1rem);
   }
   .gallery-nav {
     width: 38px;
