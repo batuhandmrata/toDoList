@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import {
+  ATTACHMENT_CATEGORIES,
   getPhotoUrls,
   loadMaterials,
   PRODUCTION_STATUSES,
   RECORD_TYPES,
+  uploadAttachment,
 } from "../data/records";
 import { getTodayInIstanbul } from "../utils/dates";
 import { compressImage } from "../utils/image";
@@ -57,6 +59,9 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
   );
   const [materials, setMaterials] = useState([]);
   const [materialsReady, setMaterialsReady] = useState(() => !record?.id && !(reprocess && (record?.source_order_id || record?.source_sample_id)));
+  const [attachmentFiles, setAttachmentFiles] = useState([]);
+  const [attachmentCategory, setAttachmentCategory] = useState("Teknik Çizim");
+  const [savedRecord, setSavedRecord] = useState(null);
   const [photoFiles, setPhotoFiles] = useState([null, null, null]);
   const [photoPreviews, setPhotoPreviews] = useState([null, null, null]);
   const [retainedPhotoPaths, setRetainedPhotoPaths] = useState(
@@ -65,7 +70,8 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
       : [null, null, null]
   );
   const [mainPhotoSlot, setMainPhotoSlot] = useState(record?.main_photo_slot || 1);
-  const dirty = JSON.stringify(values) !== initialValues;
+  const dirty = JSON.stringify(values) !== initialValues || attachmentFiles.length > 0;
+  const canAttachOnCreate = !record && !reprocess;
 
   useEffect(() => {
     const sourceType =
@@ -141,6 +147,36 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
     setPhotoFiles((current) => current.map((item, index) => index === slot - 1 ? null : item));
     setPhotoPreviews((current) => current.map((item, index) => index === slot - 1 ? null : item));
     setRetainedPhotoPaths((current) => current.map((item, index) => index === slot - 1 ? null : item));
+  }
+
+  function handleAttachmentSelect(event) {
+    const files = [...(event.target.files || [])];
+    event.target.value = "";
+    if (!files.length) return;
+
+    const allowedTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+    const allowedExtensions = ["pdf", "jpg", "jpeg", "png", "webp"];
+    const accepted = [];
+    const rejected = [];
+    for (const file of files) {
+      const extension = file.name.includes(".")
+        ? file.name.split(".").pop().trim().toLocaleLowerCase("en")
+        : "";
+      if (!allowedTypes.includes(file.type) || !allowedExtensions.includes(extension)) {
+        rejected.push(`${file.name}: yalnızca PDF, JPG, JPEG, PNG veya WebP yüklenebilir.`);
+      } else if (file.size === 0) {
+        rejected.push(`${file.name}: boş dosya yüklenemez.`);
+      } else if (file.size > 20 * 1024 * 1024) {
+        rejected.push(`${file.name}: dosya boyutu 20 MB'tan büyük olamaz.`);
+      } else {
+        accepted.push(file);
+      }
+    }
+
+    if (accepted.length) {
+      setAttachmentFiles((current) => [...current, ...accepted]);
+    }
+    setError(rejected.join(" "));
   }
 
   function addMaterialRow() {
@@ -227,14 +263,41 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
     payload.main_photo_slot = mainPhotoSlot;
 
     setSaving(true);
-    const result = await onSave(type, record?.id, payload);
-    setSaving(false);
+    const result = await onSave(type, savedRecord?.id || record?.id, payload);
 
     if (result.ok) {
+      if (canAttachOnCreate && !savedRecord && result.record) {
+        setSavedRecord(result.record);
+      }
+      if (canAttachOnCreate && attachmentFiles.length && result.record?.id) {
+        const uploadedFiles = [];
+        const uploadErrors = [];
+        for (const file of attachmentFiles) {
+          try {
+            await uploadAttachment(type, result.record.id, file, attachmentCategory);
+            uploadedFiles.push(file);
+          } catch (uploadError) {
+            uploadErrors.push(
+              `${file.name}: ${uploadError instanceof Error ? uploadError.message : "Dosya yüklenemedi."}`
+            );
+          }
+        }
+        if (uploadedFiles.length) {
+          setAttachmentFiles((current) =>
+            current.filter((file) => !uploadedFiles.includes(file))
+          );
+        }
+        if (uploadErrors.length) {
+          setError(`Kayıt kaydedildi; bazı dosyalar yüklenemedi. Tekrar deneyebilirsiniz. ${uploadErrors.join(" ")}`);
+          setSaving(false);
+          return;
+        }
+      }
       onClose();
     } else {
       setError(result.message);
     }
+    setSaving(false);
   }
 
   return (
@@ -355,6 +418,53 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
             ))}
           </div>
         </fieldset>
+
+        {canAttachOnCreate && (
+          <fieldset className="record-form-section record-form-attachments">
+            <legend>Dosyalar ve teknik dokümanlar</legend>
+            <label className="form-field">
+              <span>Kategori</span>
+              <select
+                className="form-select"
+                disabled={saving}
+                onChange={(event) => setAttachmentCategory(event.target.value)}
+                value={attachmentCategory}
+              >
+                {ATTACHMENT_CATEGORIES.map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+            </label>
+            <label className="btn btn-outline-primary attachment-upload-button mt-2 mb-0">
+              + PDF veya görsel ekle
+              <input
+                accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                disabled={saving}
+                multiple
+                onChange={handleAttachmentSelect}
+                type="file"
+              />
+            </label>
+            {attachmentFiles.length > 0 && (
+              <ul className="attachment-create-list">
+                {attachmentFiles.map((file, index) => (
+                  <li key={`${file.name}-${file.lastModified}-${index}`}>
+                    <span>{file.name}</span>
+                    <button
+                      aria-label={`${file.name} dosyasını kaldır`}
+                      className="btn btn-sm btn-outline-danger"
+                      disabled={saving}
+                      onClick={() => setAttachmentFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))}
+                      type="button"
+                    >
+                      Kaldır
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </fieldset>
+        )}
 
         {error && (
           <div className="alert alert-danger" role="alert">
@@ -558,7 +668,7 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
               Vazgeç
             </button>
             <button className="btn btn-primary" disabled={saving || !materialsReady} type="submit">
-              {saving ? "Kaydediliyor..." : record && !reprocess ? "Değişiklikleri kaydet" : "Kaydı oluştur"}
+              {saving ? "Kaydediliyor..." : (record && !reprocess) || savedRecord ? "Değişiklikleri kaydet" : "Kaydı oluştur"}
             </button>
           </div>
         </form>
