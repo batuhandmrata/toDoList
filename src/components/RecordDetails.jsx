@@ -627,6 +627,7 @@ export default function RecordDetails({
   const progress = Math.min(100, Math.round(shippedQty / Math.max(1, Number(currentRecord.quantity)) * 100));
   const packageInfo = parsePackageInfo(currentRecord.package_size);
   const palletInfo = parsePalletInfo(currentRecord.pallet_info);
+  const detailTabs = type === "orders" ? [...TABS, ["shipments", "Sevkiyat"]] : TABS;
 
   return (
     <div
@@ -704,7 +705,7 @@ export default function RecordDetails({
         {notice && <div className="alert alert-success" role="status">{notice}</div>}
 
         <div className="detail-tabs" role="tablist">
-          {TABS.map(([id, label]) => (
+          {detailTabs.map(([id, label]) => (
             <button
               aria-selected={activeTab === id}
               className={`detail-tab${activeTab === id ? " is-active" : ""}`}
@@ -1115,35 +1116,6 @@ export default function RecordDetails({
 
         {activeTab === "production" && (
           <section className="production-tab">
-            {type === "orders" && (
-              <div className="production-section-card">
-                <h3 className="h6 mb-3">Sevkiyat Özeti</h3>
-                <div className="shipment-summary-grid">
-                  <div className="shipment-summary-box">
-                    <span>Toplam Sipariş</span>
-                    <strong>{formatCount(currentRecord.quantity)}</strong>
-                  </div>
-                  <div className="shipment-summary-box is-shipped">
-                    <span>Sevk Edilen</span>
-                    <strong>{logsLoaded ? formatCount(shippedQty) : "—"}</strong>
-                  </div>
-                  <div className="shipment-summary-box is-remaining">
-                    <span>Kalan Sevkiyat</span>
-                    <strong>{logsLoaded ? formatCount(remainingToShip) : "—"}</strong>
-                  </div>
-                </div>
-                <div className="shipment-progress-heading">
-                  <span>Sevkiyat ilerlemesi {logsLoaded ? `%${progress}` : "—"}</span>
-                  <strong>{logsLoaded ? `Toplam ${shipmentLogs.length} Sevkiyat / Araç` : "Sevkiyat sayısı yüklenemedi"}</strong>
-                </div>
-                <div aria-label="Sevkiyat ilerlemesi" aria-valuemax={100} aria-valuemin={0} aria-valuenow={logsLoaded ? progress : undefined} className="shipment-progress" role="progressbar">
-                  <div style={{ width: `${logsLoaded ? progress : 0}%` }} />
-                </div>
-                {logsLoaded && shippedQty > Number(currentRecord.quantity) && (
-                  <small className="shipment-overage">+{formatCount(shippedQty - Number(currentRecord.quantity))} adet fazla sevk edildi.</small>
-                )}
-              </div>
-            )}
             {type === "orders" ? (
               <div className="production-section-card">
                 <h3 className="h6 mb-3">Aktif Aşamalar</h3>
@@ -1227,79 +1199,6 @@ export default function RecordDetails({
               </form>
             </div>
 
-            {type === "orders" && (
-              <>
-                <div className="production-section-card">
-                  <h3 className="h6 mb-3">Yeni Sevkiyat</h3>
-
-                  {!loadingLogs && !logsLoaded && (
-                    <div className="alert alert-warning mt-3">
-                      Sevkiyat geçmişi yüklenemedi.{" "}
-                      <button className="btn btn-sm btn-outline-secondary" type="button" onClick={() => {
-                        refreshLogs().catch((error) => setLogError(error.message));
-                      }}>Tekrar yükle</button>
-                    </div>
-                  )}
-                  <form className="shipment-entry-form" onSubmit={handleAddShipment} ref={shipmentFormRef}>
-                    {editingShipmentId && <strong>Sevkiyat düzenleniyor</strong>}
-                    <div className="shipment-entry-grid">
-                      <label className="form-field">
-                        <span>Sevk tarihi</span>
-                        <input
-                          className="form-control"
-                          disabled={busy}
-                          onChange={(event) => setShipmentDate(event.target.value)}
-                          required
-                          type="date"
-                          value={shipmentDate}
-                        />
-                      </label>
-                      <label className="form-field">
-                        <span>Sevk edilen adet</span>
-                        <input
-                          className="form-control"
-                          disabled={busy}
-                          min="1"
-                          onChange={(event) => setShipmentQty(event.target.value)}
-                          placeholder="Örn. 400"
-                          required
-                          step="1"
-                          type="number"
-                          value={shipmentQty}
-                        />
-                      </label>
-                      <label className="form-field shipment-note-field">
-                        <span>Sevk Notu / Plaka / İrsaliye No</span>
-                        <input
-                          className="form-control"
-                          disabled={busy}
-                          maxLength={500}
-                          onChange={(event) => setShipmentNote(event.target.value)}
-                          placeholder="Örn. 1. Tır - 34 ABC 123 - İrsaliye: 4512"
-                          type="text"
-                          value={shipmentNote}
-                        />
-                      </label>
-                    </div>
-                    <div className="record-form-actions mt-3">
-                      <button className="btn btn-primary" disabled={busy} type="submit">
-                        {busy ? "Kaydediliyor..." : editingShipmentId ? "Sevkiyatı Güncelle" : "Yeni Sevkiyat Ekle"}
-                      </button>
-                      {editingShipmentId && (
-                        <button className="btn btn-outline-secondary" disabled={busy} type="button" onClick={() => {
-                          setEditingShipmentId(null);
-                          setShipmentQty("");
-                          setShipmentNote("");
-                          setShipmentDate(getTodayInIstanbul());
-                        }}>Vazgeç</button>
-                      )}
-                    </div>
-                  </form>
-                </div>
-              </>
-            )}
-
-            {/* 5. Üretim notları geçmişi */}
             <div className="production-history-inline">
               <div className="section-heading">
                 <div>
@@ -1380,65 +1279,129 @@ export default function RecordDetails({
               )}
             </div>
 
-            {type === "orders" && (
-              <div className="production-history-inline">
-                <div className="section-heading">
-                  <div>
-                    <p className="eyebrow">Sevkiyatlar</p>
-                    <h3 className="h5 mb-0">Sevkiyat Geçmişi</h3>
-                  </div>
+          </section>
+        )}
+
+        {activeTab === "shipments" && type === "orders" && (
+          <section className="shipment-tab">
+            <div className="production-section-card">
+              <h3 className="h6 mb-3">Sevkiyat Özeti</h3>
+              <div className="shipment-summary-grid">
+                <div className="shipment-summary-box">
+                  <span>Toplam Sipariş</span>
+                  <strong>{formatCount(currentRecord.quantity)}</strong>
                 </div>
-                {loadingLogs ? (
-                  <div className="inline-loading" role="status">Sevkiyat geçmişi yükleniyor...</div>
-                ) : !logsLoaded ? (
-                  <p className="history-empty">Sevkiyat geçmişi yüklenemedi.</p>
-                ) : shipmentLogs.length === 0 ? (
-                  <p className="history-empty">Henüz sevkiyat kaydı bulunmuyor.</p>
-                ) : (
-                  <div className="table-responsive">
-                    <table className="table shipment-history-table">
-                      <thead><tr><th>Sevkiyat</th><th>Tarih</th><th>Adet</th><th>Not / Plaka / İrsaliye</th><th>İşlem</th></tr></thead>
-                      <tbody>
-                        {shipmentLogs.map((log, index) => (
-                          <tr key={log.id}>
-                            <td>{index + 1}. Sevkiyat</td>
-                            <td>{formatDate(log.shipped_at || log.created_at)}</td>
-                            <td>{formatCount(log.shipped_qty)}</td>
-                            <td>{log.description || "—"}</td>
-                            <td>
-                              <div className="production-log-actions">
-                            <button
-                              className="btn btn-sm btn-link"
-                              disabled={busy}
-                              onClick={() => {
+                <div className="shipment-summary-box is-shipped">
+                  <span>Sevk Edilen</span>
+                  <strong>{logsLoaded ? formatCount(shippedQty) : "—"}</strong>
+                </div>
+                <div className="shipment-summary-box is-remaining">
+                  <span>Kalan Sevkiyat</span>
+                  <strong>{logsLoaded ? formatCount(remainingToShip) : "—"}</strong>
+                </div>
+              </div>
+              <div className="shipment-progress-heading">
+                <span>Sevkiyat ilerlemesi {logsLoaded ? `%${progress}` : "—"}</span>
+                <strong>{logsLoaded ? `Toplam ${shipmentLogs.length} Sevkiyat / Araç` : "Sevkiyat sayısı yüklenemedi"}</strong>
+              </div>
+              <div aria-label="Sevkiyat ilerlemesi" aria-valuemax={100} aria-valuemin={0} aria-valuenow={logsLoaded ? progress : undefined} className="shipment-progress" role="progressbar">
+                <div style={{ width: `${logsLoaded ? progress : 0}%` }} />
+              </div>
+              {logsLoaded && shippedQty > Number(currentRecord.quantity) && (
+                <small className="shipment-overage">+{formatCount(shippedQty - Number(currentRecord.quantity))} adet fazla sevk edildi.</small>
+              )}
+            </div>
+
+            <div className="production-section-card">
+              <h3 className="h6 mb-3">Yeni Sevkiyat</h3>
+              {!loadingLogs && !logsLoaded && (
+                <div className="alert alert-warning mt-3">
+                  Sevkiyat geçmişi yüklenemedi.{" "}
+                  <button className="btn btn-sm btn-outline-secondary" type="button" onClick={() => {
+                    refreshLogs().catch((error) => setLogError(error.message));
+                  }}>Tekrar yükle</button>
+                </div>
+              )}
+              <form className="shipment-entry-form" onSubmit={handleAddShipment} ref={shipmentFormRef}>
+                {editingShipmentId && <strong>Sevkiyat düzenleniyor</strong>}
+                <div className="shipment-entry-grid">
+                  <label className="form-field">
+                    <span>Sevk tarihi</span>
+                    <input className="form-control" disabled={busy} onChange={(event) => setShipmentDate(event.target.value)}
+                      required type="date" value={shipmentDate} />
+                  </label>
+                  <label className="form-field">
+                    <span>Sevk edilen adet</span>
+                    <input className="form-control" disabled={busy} min="1" onChange={(event) => setShipmentQty(event.target.value)}
+                      placeholder="Örn. 400" required step="1" type="number" value={shipmentQty} />
+                  </label>
+                  <label className="form-field shipment-note-field">
+                    <span>Sevk Notu / Plaka / İrsaliye No</span>
+                    <input className="form-control" disabled={busy} maxLength={500}
+                      onChange={(event) => setShipmentNote(event.target.value)}
+                      placeholder="Örn. 1. Tır - 34 ABC 123 - İrsaliye: 4512" type="text" value={shipmentNote} />
+                  </label>
+                </div>
+                <div className="record-form-actions mt-3">
+                  <button className="btn btn-primary" disabled={busy} type="submit">
+                    {busy ? "Kaydediliyor..." : editingShipmentId ? "Sevkiyatı Güncelle" : "Yeni Sevkiyat Ekle"}
+                  </button>
+                  {editingShipmentId && (
+                    <button className="btn btn-outline-secondary" disabled={busy} type="button" onClick={() => {
+                      setEditingShipmentId(null);
+                      setShipmentQty("");
+                      setShipmentNote("");
+                      setShipmentDate(getTodayInIstanbul());
+                    }}>Vazgeç</button>
+                  )}
+                </div>
+              </form>
+            </div>
+
+            <div className="production-history-inline">
+              <div className="section-heading">
+                <div>
+                  <p className="eyebrow">Sevkiyatlar</p>
+                  <h3 className="h5 mb-0">Sevkiyat Geçmişi</h3>
+                </div>
+              </div>
+              {loadingLogs ? (
+                <div className="inline-loading" role="status">Sevkiyat geçmişi yükleniyor...</div>
+              ) : !logsLoaded ? (
+                <p className="history-empty">Sevkiyat geçmişi yüklenemedi.</p>
+              ) : shipmentLogs.length === 0 ? (
+                <p className="history-empty">Henüz sevkiyat kaydı bulunmuyor.</p>
+              ) : (
+                <div className="table-responsive">
+                  <table className="table shipment-history-table">
+                    <thead><tr><th>Sevkiyat</th><th>Tarih</th><th>Adet</th><th>Not / Plaka / İrsaliye</th><th>İşlem</th></tr></thead>
+                    <tbody>
+                      {shipmentLogs.map((log, index) => (
+                        <tr key={log.id}>
+                          <td>{index + 1}. Sevkiyat</td>
+                          <td>{formatDate(log.shipped_at || log.created_at)}</td>
+                          <td>{formatCount(log.shipped_qty)}</td>
+                          <td>{log.description || "—"}</td>
+                          <td>
+                            <div className="production-log-actions">
+                              <button className="btn btn-sm btn-link" disabled={busy} onClick={() => {
                                 setEditingShipmentId(log.id);
                                 setShipmentQty(String(log.shipped_qty));
                                 setShipmentDate(log.shipped_at || getTodayInIstanbul());
                                 setShipmentNote(log.description || "");
                                 shipmentFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-                              }}
-                              type="button"
-                            >
-                              Düzenle
-                            </button>
-                            <button
-                              className="btn btn-sm btn-link text-danger"
-                              disabled={busy}
-                              onClick={() => handleSoftDeleteShipment(log.id)}
-                              type="button"
-                            >
-                              Sil
-                            </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            )}
+                              }} type="button">Düzenle</button>
+                              <button className="btn btn-sm btn-link text-danger" disabled={busy}
+                                onClick={() => handleSoftDeleteShipment(log.id)} type="button">Sil</button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </section>
         )}
 
@@ -1484,11 +1447,11 @@ export default function RecordDetails({
                   <tbody>
                     {materials.map((row, index) => (
                       <tr key={row.id || `review-${index}`}>
-                        <td>{index + 1}</td>
-                        <td>{row.part_name || "—"}</td>
-                        <td>{row.material_type || "—"}</td>
-                        <td>{row.measure || "—"}</td>
-                        <td>{row.quantity}</td>
+                        <td data-label="Sıra">{index + 1}</td>
+                        <td data-label="Parça adı">{row.part_name || "—"}</td>
+                        <td data-label="Malzeme türü">{row.material_type || "—"}</td>
+                        <td data-label="Ölçü">{row.measure || "—"}</td>
+                        <td data-label="Miktar">{row.quantity}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -278,7 +278,7 @@ export default function RecordTable({
           <tbody>
             {items.map(({ type, record }, index) => (
               <tr
-                className={`${record.is_completed ? "record-row-completed " : ""}${index % 2 === 1 ? "record-row-alt" : ""}`}
+                className={`${record.is_completed && !record.is_archived ? "record-row-completed " : ""}${index % 2 === 1 ? "record-row-alt" : ""}`}
                 key={`${type}-${record.id}`}
                 onClick={() => onDetails(type, record)}
                 onKeyDown={(event) => {
@@ -355,7 +355,7 @@ export default function RecordTable({
       <div className="record-cards">
         {items.map(({ type, record }, index) => (
           <article
-            className={`record-card${record.is_completed ? " is-completed" : ""}`}
+            className={`record-card${record.is_completed && !record.is_archived ? " is-completed" : ""}`}
             key={`${type}-${record.id}`}
             onClick={() => onDetails(type, record)}
             onKeyDown={(event) => {

@@ -2590,14 +2590,21 @@ textarea {
   .material-read-table tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
     gap: 0.35rem;
     padding: 0.55rem;
     border-bottom: 1px solid #edf1f4;
+    border-radius: 0.6rem;
+    background: #fff;
   }
   .material-read-table td {
-    min-height: 42px;
+    min-width: 0;
+    width: auto;
+    min-height: 0;
     padding: 0.35rem;
     border-bottom: 0;
+    overflow-wrap: anywhere;
+    text-align: left;
   }
   .material-read-table td::before {
     content: attr(data-label);
@@ -2608,17 +2615,36 @@ textarea {
     font-weight: 700;
   }
   .material-read-table td:first-child,
-  .material-read-table th:first-child,
-  .material-read-table td:last-child,
-  .material-read-table th:last-child {
-    width: 100%;
-  }
-  .material-read-table td.customer-supply-column,
-  .material-read-table th.customer-supply-column {
-    width: 100%;
-  }
   .material-read-table td:last-child {
+    width: auto;
+  }
+  .material-read-table td.customer-supply-column {
+    width: auto;
+  }
+  .material-read-table td[data-label="Sipariş verildi"],
+  .material-read-table td[data-label="Müşteri tedariki"],
+  .material-read-table td[data-label="Teslim alındı / Stokta"] {
     grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-top: 1px solid #edf1f4;
+  }
+  .material-read-table td[data-label="Sipariş verildi"]::before,
+  .material-read-table td[data-label="Müşteri tedariki"]::before,
+  .material-read-table td[data-label="Teslim alındı / Stokta"]::before {
+    flex: 0 0 auto;
+    margin-bottom: 0;
+  }
+  .material-read-table .supply-check-read {
+    justify-content: flex-end;
+    margin: 0;
+    text-align: right;
+  }
+  .material-read-table .supply-check-read span {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .material-grid-row {
     grid-template-columns: 1fr;
@@ -2870,6 +2896,12 @@ textarea {
     print-color-adjust: exact;
   }
 
+  body,
+  .app-shell {
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
   .print-list-page {
     position: relative;
     left: auto;
@@ -2877,6 +2909,8 @@ textarea {
     height: 295mm;
     overflow: hidden;
     visibility: visible;
+    break-after: avoid-page;
+    page-break-after: avoid;
   }
 
   .print-list-sheet {
@@ -2917,6 +2951,8 @@ textarea {
     padding: 15mm 15mm 2mm;
     color: #0f172a;
     font-family: Arial, sans-serif;
+    break-after: avoid-page;
+    page-break-after: avoid;
   }
 
   .print-order-body {
