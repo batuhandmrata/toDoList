@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   ATTACHMENT_CATEGORIES,
   getPhotoUrls,
@@ -51,6 +51,7 @@ function getInitialValues(type, record) {
 
 export default function RecordForm({ type, record, reprocess, onClose, onSave }) {
   const config = RECORD_TYPES[type];
+  const formId = useId();
   const [values, setValues] = useState(() => getInitialValues(type, record));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -472,7 +473,7 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
           </div>
         )}
 
-        <form onSubmit={handleSubmit}>
+        <form id={formId} onSubmit={handleSubmit}>
           <div className="record-form-grid">
             <label className="form-field">
               <span>Müşteri</span>
@@ -657,21 +658,21 @@ export default function RecordForm({ type, record, reprocess, onClose, onSave })
               />
             </label>
           </div>
-
-          <div className="record-form-actions">
-            <button
-              className="btn btn-outline-secondary"
-              disabled={saving}
-              onClick={onClose}
-              type="button"
-            >
-              Vazgeç
-            </button>
-            <button className="btn btn-primary" disabled={saving || !materialsReady} type="submit">
-              {saving ? "Kaydediliyor..." : (record && !reprocess) || savedRecord ? "Değişiklikleri kaydet" : "Kaydı oluştur"}
-            </button>
-          </div>
         </form>
+
+        <div className="record-form-actions">
+          <button
+            className="btn btn-outline-secondary"
+            disabled={saving}
+            onClick={onClose}
+            type="button"
+          >
+            Vazgeç
+          </button>
+          <button className="btn btn-primary" disabled={saving || !materialsReady} form={formId} type="submit">
+            {saving ? "Kaydediliyor..." : (record && !reprocess) || savedRecord ? "Değişiklikleri kaydet" : "Kaydı oluştur"}
+          </button>
+        </div>
       </section>
     </div>
   );
