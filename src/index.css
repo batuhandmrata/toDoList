@@ -1682,6 +1682,136 @@ textarea {
   font-size: 0.82rem;
 }
 
+.material-mobile-list,
+.material-review-mobile-list {
+  display: none;
+}
+
+.material-mobile-card {
+  min-width: 0;
+  padding: 0.9rem;
+  border: 1px solid #e3e9ef;
+  border-radius: 0.8rem;
+  background: #fff;
+  box-shadow: 0 3px 12px rgb(22 40 58 / 5%);
+}
+
+.material-mobile-card-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.material-mobile-card-heading h4 {
+  min-width: 0;
+  margin: 0.05rem 0 0;
+  color: #17283b;
+  font-size: 0.94rem;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.material-mobile-index {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.35rem;
+  border-radius: 0.6rem;
+  background: #eef4f8;
+  color: #36536c;
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.material-mobile-specs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.55rem;
+  margin: 0.8rem 0 0;
+}
+
+.material-mobile-specs > div {
+  min-width: 0;
+  padding: 0.55rem 0.6rem;
+  border-radius: 0.55rem;
+  background: #f6f8fa;
+}
+
+.material-mobile-specs dt {
+  margin-bottom: 0.2rem;
+  color: #78889a;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.material-mobile-specs dd {
+  margin: 0;
+  color: #24394e;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.material-mobile-specs .material-mobile-quantity {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: #f0f7f4;
+}
+
+.material-mobile-specs .material-mobile-quantity dt {
+  margin: 0;
+  color: #527262;
+}
+
+.material-mobile-specs .material-mobile-quantity dd {
+  color: #20583f;
+  font-size: 0.95rem;
+  font-weight: 750;
+}
+
+.material-mobile-status-list {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid #edf1f4;
+}
+
+.material-mobile-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 0.55rem;
+  background: #f8fafb;
+  color: #405469;
+  font-size: 0.76rem;
+  font-weight: 550;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.material-mobile-status input {
+  flex: 0 0 auto;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: #ed7a32;
+}
+
 .material-read-table th,
 .material-read-table td {
   padding: 0.72rem 0.8rem;
@@ -2574,77 +2704,41 @@ textarea {
   .materials-tab {
     overflow-x: hidden;
   }
-  .material-read-wrap {
-    overflow-x: hidden;
-  }
   .material-read-table,
-  .material-read-table tbody,
-  .material-read-table tr,
-  .material-read-table td {
-    display: block;
-    width: 100%;
-  }
-  .material-read-table thead {
+  .material-review-scroll .material-read-table {
     display: none;
   }
-  .material-read-table tr {
+  .material-read-wrap {
+    overflow: visible;
+    border: 0;
+  }
+  .material-mobile-list,
+  .material-review-mobile-list {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 0.35rem;
-    padding: 0.55rem;
-    border-bottom: 1px solid #edf1f4;
-    border-radius: 0.6rem;
-    background: #fff;
+    gap: 0.7rem;
   }
-  .material-read-table td {
-    min-width: 0;
-    width: auto;
+  .material-review-modal {
+    width: calc(100vw - 1rem);
+    max-height: calc(100vh - 2rem);
     min-height: 0;
-    padding: 0.35rem;
-    border-bottom: 0;
-    overflow-wrap: anywhere;
-    text-align: left;
+    padding: 0.85rem;
+    border-radius: 0.9rem;
   }
-  .material-read-table td::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 0.2rem;
-    color: #718094;
-    font-size: 0.62rem;
-    font-weight: 700;
-  }
-  .material-read-table td:first-child,
-  .material-read-table td:last-child {
-    width: auto;
-  }
-  .material-read-table td.customer-supply-column {
-    width: auto;
-  }
-  .material-read-table td[data-label="Sipariş verildi"],
-  .material-read-table td[data-label="Müşteri tedariki"],
-  .material-read-table td[data-label="Teslim alındı / Stokta"] {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  .material-review-modal .record-modal-header {
+    flex-direction: row;
+    align-items: flex-start;
     gap: 0.75rem;
-    border-top: 1px solid #edf1f4;
   }
-  .material-read-table td[data-label="Sipariş verildi"]::before,
-  .material-read-table td[data-label="Müşteri tedariki"]::before,
-  .material-read-table td[data-label="Teslim alındı / Stokta"]::before {
+  .material-review-scroll {
+    min-height: 0;
+    padding: 0.1rem;
+    overflow-x: hidden;
+    border: 0;
+  }
+  .material-review-modal .record-form-actions {
     flex: 0 0 auto;
-    margin-bottom: 0;
-  }
-  .material-read-table .supply-check-read {
-    justify-content: flex-end;
-    margin: 0;
-    text-align: right;
-  }
-  .material-read-table .supply-check-read span {
-    white-space: normal;
-    overflow-wrap: anywhere;
+    padding-top: 0.75rem;
+    border-top: 1px solid #edf1f4;
   }
   .material-grid-row {
     grid-template-columns: 1fr;

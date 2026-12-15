@@ -56,6 +56,52 @@ function getShipmentLogs(logs) {
       || String(left.id).localeCompare(String(right.id)));
 }
 
+function MaterialMobileCard({ row, index, showSupplyStatus = false, busy = false, onSupplyStatusChange }) {
+  const statuses = [
+    { field: "is_ordered", label: "Sipariş verildi", disabled: row.is_customer_supplied },
+    { field: "is_customer_supplied", label: "Müşteri tedarik edecek" },
+    { field: "is_received", label: "Teslim alındı / Stokta" },
+  ];
+
+  return (
+    <article className="material-mobile-card">
+      <header className="material-mobile-card-heading">
+        <span className="material-mobile-index">{String(index + 1).padStart(2, "0")}</span>
+        <h4>{row.part_name || "Adsız malzeme"}</h4>
+      </header>
+      <dl className="material-mobile-specs">
+        <div>
+          <dt>Malzeme türü</dt>
+          <dd>{row.material_type || "—"}</dd>
+        </div>
+        <div>
+          <dt>Ölçü</dt>
+          <dd>{row.measure || "—"}</dd>
+        </div>
+        <div className="material-mobile-quantity">
+          <dt>Miktar</dt>
+          <dd>{row.quantity ?? "—"}</dd>
+        </div>
+      </dl>
+      {showSupplyStatus && (
+        <div className="material-mobile-status-list">
+          {statuses.map(({ field, label, disabled: statusDisabled }) => (
+            <label className="material-mobile-status" key={field}>
+              <span>{label}</span>
+              <input
+                checked={Boolean(row[field])}
+                disabled={busy || statusDisabled}
+                onChange={(event) => onSupplyStatusChange(index, field, event.target.checked)}
+                type="checkbox"
+              />
+            </label>
+          ))}
+        </div>
+      )}
+    </article>
+  );
+}
+
 export default function RecordDetails({
   type,
   record,
@@ -1013,6 +1059,18 @@ export default function RecordDetails({
                     ))}
                   </tbody>
                 </table>
+                <div className="material-mobile-list">
+                  {materials.map((row, index) => (
+                    <MaterialMobileCard
+                      busy={busy}
+                      index={index}
+                      key={row.id || `mobile-${index}`}
+                      onSupplyStatusChange={handleSupplyStatusChange}
+                      row={row}
+                      showSupplyStatus={type === "orders"}
+                    />
+                  ))}
+                </div>
                 {materials.length === 0 && (
                   <p className="history-empty">Henüz malzeme dökümü satırı yok.</p>
                 )}
@@ -1456,6 +1514,11 @@ export default function RecordDetails({
                     ))}
                   </tbody>
                 </table>
+                <div className="material-review-mobile-list">
+                  {materials.map((row, index) => (
+                    <MaterialMobileCard index={index} key={row.id || `review-mobile-${index}`} row={row} />
+                  ))}
+                </div>
               </div>
               <div className="record-form-actions">
                 <button className="btn btn-outline-secondary" onClick={() => setMaterialReviewOpen(false)} type="button">
