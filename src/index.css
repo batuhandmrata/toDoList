@@ -566,7 +566,9 @@ textarea {
 
 .record-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.85rem;
+  min-width: 0;
   padding: 1rem;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
@@ -815,8 +817,14 @@ textarea {
   margin-bottom: 1.3rem;
 }
 
+.record-modal-header > div {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .record-modal-header h2 {
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .record-form-modal {
@@ -1865,7 +1873,7 @@ textarea {
 }
 
 .material-review-modal {
-  width: min(94vw, 980px);
+  width: min(100%, 980px);
   max-height: 88vh;
   display: flex;
   flex-direction: column;
@@ -1876,7 +1884,7 @@ textarea {
 }
 
 .material-review-scroll {
-  min-height: 240px;
+  min-height: 0;
   overflow: auto;
   border: 1px solid #e5eaef;
   border-radius: 0.65rem;
@@ -1901,6 +1909,14 @@ textarea {
 
 .material-grid-row {
   border-top: 1px solid #edf1f4;
+}
+
+.material-grid-field {
+  min-width: 0;
+}
+
+.material-grid-field > span {
+  display: none;
 }
 
 .material-grid-row .form-control {
@@ -2626,14 +2642,27 @@ textarea {
 }
 
 .attachment-preview-modal {
-  width: min(96vw, 1100px);
-  height: min(92vh, 820px);
+  width: min(100%, 1100px);
+  height: min(calc(100vh - 3rem), 820px);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: 0.65rem;
   padding: 1rem;
   border-radius: 0.8rem;
   background: #fff;
+}
+
+.material-review-modal .record-modal-header > div,
+.attachment-preview-modal .record-modal-header > div {
+  min-width: 0;
+  max-height: min(30vh, 12rem);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.material-review-modal .record-modal-header .btn-close,
+.attachment-preview-modal .record-modal-header .btn-close {
+  flex: 0 0 auto;
 }
 
 .attachment-preview-modal iframe,
@@ -2677,6 +2706,18 @@ textarea {
   .material-grid-row .form-control,
   .material-grid-row .btn {
     width: 100%;
+  }
+
+  .material-grid-field > span {
+    display: block;
+    margin-bottom: 0.3rem;
+    color: #526579;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .material-grid-row .material-row-order .btn {
+    width: auto;
   }
 }
 
@@ -2750,8 +2791,12 @@ textarea {
     display: grid;
     gap: 0.7rem;
   }
+  .material-review-backdrop,
+  .attachment-preview-backdrop {
+    padding: 0.5rem;
+  }
   .material-review-modal {
-    width: calc(100vw - 1rem);
+    width: 100%;
     max-height: calc(100vh - 2rem);
     min-height: 0;
     padding: 0.85rem;
@@ -2775,6 +2820,9 @@ textarea {
   }
   .material-grid-row {
     grid-template-columns: 1fr;
+  }
+  .materials-tab .record-form-actions {
+    flex-wrap: wrap;
   }
   .material-row-order {
     grid-column: 1;

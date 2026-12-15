@@ -1109,38 +1109,50 @@ export default function RecordDetails({
                           ↓
                         </button>
                       </div>
-                      <input
-                        aria-label={`${index + 1}. parça adı`}
-                        className="form-control"
-                        maxLength={200}
-                        onChange={(event) => updateMaterialRow(index, "part_name", event.target.value)}
-                        required
-                        value={row.part_name}
-                      />
-                      <input
-                        aria-label={`${index + 1}. malzeme türü`}
-                        className="form-control"
-                        maxLength={200}
-                        onChange={(event) => updateMaterialRow(index, "material_type", event.target.value)}
-                        value={row.material_type || ""}
-                      />
-                      <input
-                        aria-label={`${index + 1}. ölçü`}
-                        className="form-control"
-                        maxLength={200}
-                        onChange={(event) => updateMaterialRow(index, "measure", event.target.value)}
-                        value={row.measure || ""}
-                      />
-                      <input
-                        aria-label={`${index + 1}. adet`}
-                        className="form-control"
-                        min="1"
-                        onChange={(event) => updateMaterialRow(index, "quantity", event.target.value)}
-                        required
-                        step="1"
-                        type="number"
-                        value={row.quantity}
-                      />
+                      <label className="material-grid-field">
+                        <span>Parça adı</span>
+                        <input
+                          aria-label={`${index + 1}. parça adı`}
+                          className="form-control"
+                          maxLength={200}
+                          onChange={(event) => updateMaterialRow(index, "part_name", event.target.value)}
+                          required
+                          value={row.part_name}
+                        />
+                      </label>
+                      <label className="material-grid-field">
+                        <span>Malzeme türü</span>
+                        <input
+                          aria-label={`${index + 1}. malzeme türü`}
+                          className="form-control"
+                          maxLength={200}
+                          onChange={(event) => updateMaterialRow(index, "material_type", event.target.value)}
+                          value={row.material_type || ""}
+                        />
+                      </label>
+                      <label className="material-grid-field">
+                        <span>Ölçü</span>
+                        <input
+                          aria-label={`${index + 1}. ölçü`}
+                          className="form-control"
+                          maxLength={200}
+                          onChange={(event) => updateMaterialRow(index, "measure", event.target.value)}
+                          value={row.measure || ""}
+                        />
+                      </label>
+                      <label className="material-grid-field">
+                        <span>Adet</span>
+                        <input
+                          aria-label={`${index + 1}. adet`}
+                          className="form-control"
+                          min="1"
+                          onChange={(event) => updateMaterialRow(index, "quantity", event.target.value)}
+                          required
+                          step="1"
+                          type="number"
+                          value={row.quantity}
+                        />
+                      </label>
                       <button
                         aria-label={`${index + 1}. satırı sil`}
                         className="btn btn-sm btn-outline-danger"

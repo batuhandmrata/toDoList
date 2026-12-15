@@ -229,7 +229,7 @@ export default function AttachmentManager({ type, recordId }) {
 
       {preview && (
         <div
-          className="lightbox-backdrop"
+          className="lightbox-backdrop attachment-preview-backdrop"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setPreview(null);
           }}
