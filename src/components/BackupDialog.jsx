@@ -1,42 +1,28 @@
 import { useEffect, useRef, useState } from "react";
-import { supabase } from "../supabaseClient";
 import { createRecordBackup } from "../utils/recordBackup";
+import { serverRequest } from "../utils/adminRequest";
 
-async function backupRequest(body) {
-  if (!supabase) throw new Error("Supabase bağlantısı yapılandırılmamış.");
-  const { data, error } = await supabase.auth.getSession();
-  if (error || !data.session?.access_token) throw new Error("Oturum doğrulanamadı. Yeniden giriş yapın.");
-  let response;
-  try {
-    response = await fetch("/.netlify/functions/backup", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${data.session.access_token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-      cache: "no-store",
-    });
-  } catch {
-    throw new Error("Yedekleme servisine ulaşılamadı.");
-  }
+async function backupRequest(body, signal) {
+  const response = await serverRequest("backup", body, { signal });
   let result;
   try {
     result = await response.json();
   } catch {
     throw new Error("Yedekleme servisinden geçersiz yanıt alındı.");
   }
-  if (!response.ok) throw new Error(typeof result?.message === "string" ? result.message : "Yedekleme isteği başarısız.");
   return result;
 }
 
-export default function BackupDialog({ onClose }) {
+export default function BackupDialog({ onClose, onExpired }) {
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const lock = useRef(false);
+  const abortRef = useRef(null);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   useEffect(() => {
     if (!busy) return undefined;
@@ -55,6 +41,8 @@ export default function BackupDialog({ onClose }) {
       return;
     }
     lock.current = true;
+    const controller = new AbortController();
+    abortRef.current = controller;
     setBusy(true);
     setError("");
     setSuccess("");
@@ -62,27 +50,27 @@ export default function BackupDialog({ onClose }) {
     try {
       const directory = await window.showDirectoryPicker({ mode: "readwrite" });
       setProgress("Yedekleme servisi kontrol ediliyor...");
-      await backupRequest({ action: "check" });
+      await backupRequest({ action: "check" }, controller.signal);
       const result = await createRecordBackup(directory, {
-        listPage: (table, offset) => backupRequest({ action: "rows", table, offset }),
-        getFileUrl: async (item) => {
-          const result = await backupRequest({
-            action: "file", kind: item.kind, table: item.table, id: item.id, slot: item.slot, path: item.path,
-          });
-          if (typeof result.url !== "string") throw new Error("Dosya indirme adresi alınamadı.");
-          return result.url;
-        },
-        fetchFile: (url) => fetch(url, { cache: "no-store", referrerPolicy: "no-referrer" }),
+        listPage: (table, offset) => backupRequest({ action: "rows", table, offset }, controller.signal),
+        getBucket: async (bucket) => (await backupRequest({ action: "bucket", bucket }, controller.signal)).bucket,
+        listStoragePage: (bucket, cursor) => backupRequest({ action: "storage", bucket, cursor }, controller.signal),
+        fetchFile: (item, offset, etag) => serverRequest("backup", {
+          action: "file", kind: item.kind, bucket: item.bucket, path: item.path, offset, etag,
+        }, { signal: controller.signal }),
+        signal: controller.signal,
         onProgress: setProgress,
       });
       setSuccess(`Yedek tamamlandı: ${result.name}. Klasördeki BASARILI.json dosyasını kontrol edin.`);
       setProgress("");
     } catch (backupError) {
+      if (backupError?.status === 403 || backupError?.status === 401) onExpired();
       if (backupError?.name !== "AbortError") {
         setError(`${backupError instanceof Error ? backupError.message : "Yedek alınamadı."} BASARILI.json içermeyen klasörler eksik yedektir.`);
       }
       setProgress("");
     } finally {
+      abortRef.current = null;
       lock.current = false;
       setBusy(false);
     }
@@ -104,7 +92,7 @@ export default function BackupDialog({ onClose }) {
           </div>
           <button aria-label="Yedek penceresini kapat" className="btn-close" disabled={busy} onClick={onClose} type="button" />
         </div>
-        <p>Siparişler, numuneler, üretim geçmişi, malzemeler ve kayıtlara bağlı fotoğraf ve belgeler seçtiğiniz klasöre kaydedilir.</p>
+        <p>Siparişler, numuneler, üretim geçmişi, malzemeler ve iki uygulama dosya alanındaki güncel fotoğraf ve belgeler seçtiğiniz klasöre kaydedilir.</p>
         <p>Bu işlem veritabanı şemasını ve site ayarlarını içermez; tam sistem yedeğinin yerine geçmez. Yedekleme bitene kadar bu sayfayı açık tutun.</p>
         <label className="backup-confirmation">
           <input checked={confirmed} disabled={busy} onChange={(event) => setConfirmed(event.target.checked)} type="checkbox" />

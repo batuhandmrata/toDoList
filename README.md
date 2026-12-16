@@ -12,6 +12,7 @@ Publishable key (`sb_publishable_...`) kullanın.
 | `SUPABASE_ANON_KEY` | Netlify Build ve Functions; yerelde `.env` | Publishable key; tarayıcı bundle'ında görünür olması normaldir |
 | `MODDISPLAY_AUTH_EMAIL` | Yalnızca Netlify Functions; yerelde `.env` | Supabase Auth'taki ortak hesabın dahili e-posta adresi; Vite bunu frontend bundle'ına aktarmaz |
 | `SUPABASE_SERVICE_ROLE_KEY` | Netlify Functions; yerelde `.env` | Siteden yedek almak için sunucu tarafı Supabase Secret veya eski service-role anahtarı |
+| `BACKUP_ADMIN_PASSWORD` | Netlify Functions; yerelde `.env` | Yedek yönetimi için normal girişten farklı, en az 12 karakterli gizli şifre |
 
 ### Supabase Dashboard
 
@@ -27,7 +28,7 @@ nedenle teknik adres kişisel çalışan adresi olmamalıdır.
 ### Netlify
 
 Netlify **Project configuration → Environment variables** bölümünde yukarıdaki
-dört değişkeni tanımlayın:
+beş değişkeni tanımlayın:
 
 - `SUPABASE_URL` ve `SUPABASE_ANON_KEY`: Build ve Functions kapsamlarında.
 - `MODDISPLAY_AUTH_EMAIL`: yalnızca Functions kapsamlarında.
@@ -35,6 +36,10 @@ dört değişkeni tanımlayın:
   Dashboard'daki proje **Settings → API Keys** bölümünden Secret key'i alın
   (eski projelerde service-role key de kullanılabilir). Anahtarı sadece
   Netlify'a girin; Git'e, sohbete veya istemci koduna koymayın. RLS'yi aşar.
+- `BACKUP_ADMIN_PASSWORD`: mümkünse yalnızca Functions kapsamında. Normal
+  kullanıcı şifresinden **farklı**, uzun ve rastgele bir şifre belirleyin.
+  Normal şifre Supabase tarafından saklandığı için uygulama iki şifrenin
+  farklılığını otomatik olarak karşılaştıramaz; bunu yönetici sağlamalıdır.
 
 Değişkenleri ekledikten veya güncelledikten sonra yeni deploy başlatın. Function
 ortam değişkeni kapsamı seçimi planınızda yoksa (Netlify Free gibi), değişken
@@ -47,7 +52,8 @@ seçerek build ortamına da açmayın.
 
 1. `npm install` çalıştırın.
 2. `.env.example` dosyasını `.env` olarak kopyalayın ve değişkenleri yerel
-   değerlerle doldurun. Secret key yalnızca yedekleme özelliği için gereklidir.
+   değerlerle doldurun. Secret key ve yönetici şifresi yalnızca yedekleme
+   özelliği için gereklidir.
    `.env` Git tarafından yok sayılır. `SUPABASE_ANON_KEY` alanına yalnızca
    Publishable key koyun.
 3. `npx netlify-cli dev` çalıştırın. Giriş Function'ı bu komut üzerinden
@@ -57,12 +63,20 @@ seçerek build ortamına da açmayın.
    doğru ortak bilgilerle giriş yaptıktan sonra uygulama açılmalı; sayfayı
    yenileyince oturum korunmalı ve **Çıkış Yap** ile oturum kapatılmalıdır.
 
-Function, Netlify tarafından sağlanan istemci IP'sine göre bir Function
+Yönetici ve yedek testleri izole, geçici bir PostgreSQL örneği ve sahte
+Storage yanıtları kullanır; canlı projeye bağlanmaz:
+
+```powershell
+node --test netlify\admin.test.mjs netlify\admin-database.test.mjs netlify\backup.test.mjs src\utils\recordBackup.test.js
+```
+
+Normal giriş Function'ı, Netlify tarafından sağlanan istemci IP'sine göre bir Function
 instance'ında 15 dakikada en fazla 5 başarısız denemeye izin verir. Bu geçici
 limit Function instance'ları arasında ortak sayaç değildir; Supabase Auth'ın
 kendi hız sınırlaması da geçerlidir. Daha sıkı, bütün instance'lar arasında
 atomik limit gerekiyorsa dağıtık bir rate-limit store/edge kuralı ayrıca
-yapılandırılmalıdır.
+yapılandırılmalıdır. Ayrı yönetici girişinin deneme sınırı ise yeni
+migration'daki veritabanı kaydıyla Function instance'ları arasında paylaşılır.
 
 ## Sipariş, numune ve üretim geçmişi
 
@@ -76,35 +90,118 @@ ve yüklenen dosyaları içermez.
 
 #### Siteden sipariş ve numune yedeği
 
-Netlify'da `SUPABASE_SERVICE_ROLE_KEY` tanımlanıp yeniden deploy edildikten
-sonra siteye giriş yapın ve üstteki **Yedek al** düğmesini kullanın. Tüm
-cihazlarda veri girişini durdurduğunuzu onaylayın, **Klasör seç ve yedekle**
-düğmesine basıp klasörü seçin. Sayfayı işlem bitene kadar açık bırakın.
+Önce aşağıdaki izole test planını tamamlayın. Yalnızca test projesinde
+`supabase/migrations/20261216110000_backup_admin.sql` migration dosyasını
+uygulayın ve test Netlify ortamında `SUPABASE_SERVICE_ROLE_KEY` ve
+`BACKUP_ADMIN_PASSWORD` tanımlayın. Canlı projeye migration veya deploy
+uygulamak ayrı bir geçiş kararı gerektirir. Migration uygulanmamışsa yönetici
+girişi ve yedek API'si güvenlik nedeniyle çalışmaz.
+
+Siteye normal şekilde giriş yapın, **Yönetici Girişi** ile ayrı şifreyi girin
+ve **Yedek al** düğmesini kullanın. Tüm cihazlarda veri girişini durdurduğunuzu
+onaylayın, **Klasör seç ve yedekle** düğmesine basıp klasörü seçin. Sayfayı
+işlem bitene kadar açık bırakın.
 Klasör seçimi için HTTPS üzerinde güncel Chrome veya Edge gibi
 `showDirectoryPicker` destekleyen bir tarayıcı gerekir; desteklemeyen
 tarayıcılarda işlem yapılamaz.
 
 Seçtiğiniz klasörün altında yeni bir yedek klasörü açılır. `veriler`
-klasöründeki JSON dosyaları bütün sipariş, numune, üretim geçmişi, malzeme ve
-ek kayıtlarını; `dosyalar` klasörü kayıtlara bağlı fotoğraf ve belgeleri
+klasöründeki JSON dosyaları aşağıdaki altı tablonun satırlarını; `dosyalar`
+klasörü bu iki uygulama bucket'ındaki kayıtsız nesneler dahil güncel nesneleri
 içerir. `BASARILI.json` dosyası, satır sayıları ile orijinal dosya yolları ve
-yerel dosya adları arasındaki eşleşmeyi tutar. Yedek sırasında veriler tekrar
-okunup karşılaştırılır; hata, eksik dosya veya değişiklikte bu dosya
-oluşturulmaz. **BASARILI.json olmayan klasör eksik yedektir.**
+yerel dosya adları arasındaki eşleşmeyi ve yeni yedeklerde SHA-256 özetlerini
+tutar. Yeni envanter bucket bilgilerini ve Storage listeleme API'sinin döndürdüğü
+nesne metaverilerini de kaydeder. Tablolar ve dosya envanteri tekrar okunup
+karşılaştırılır; değişiklik görülürse yedek tamamlanmaz. **BASARILI.json
+olmayan klasör eksik yedektir; tek başına dosyanın bulunması ise yedeğin
+geçerli olduğunu kanıtlamaz.** Kesinti durumunda işaret dosyası da eksik
+kalabilir; yedeği yönetici ekranındaki **Geri yükle** incelemesinden geçirin.
+Özetler kazara bozulmaları tespit etmeye yardımcı olur; yedeğin
+kaynağının doğruluğunu veya güvenli geri yüklenebilirliğini kanıtlamaz.
 
-Kullanıcının seçimi doğrultusunda, ortak site hesabıyla giriş yapan herkes bu
-verileri indirebilir; servis diğer Supabase hesaplarını reddeder. Sunucudaki
-gizli anahtar yalnızca bu doğrulamadan sonra yedek verilerini okumak ve
-kayıtlara bağlı dosyalar için kısa süreli indirme adresi üretmek için
-kullanılır; tarayıcıya gönderilmez. Ortak giriş bilgilerini yalnızca yedeklere
-erişmesini istediğiniz kişilerle paylaşın.
+Yedekleme yalnızca normal oturuma ek olarak yönetici girişi yapanlara açıktır;
+her API isteğinde sunucuda yetki kontrol edilir. Yönetici oturumu 30 dakika
+sürer, normal oturuma bağlıdır ve **Yönetici Modundan Çık** ile kapatılabilir.
+Girişler IP başına 15 dakikada beş denemeyle sınırlıdır. Sunucudaki gizli
+anahtar ve yönetici şifresi tarayıcıya gönderilmez. Dosya parçaları yetkili
+sunucu üzerinden aktarılır; geçici Storage adresleri tarayıcıya verilmez.
 
-Bu düğme **veritabanı şemasını, RLS politikalarını, Supabase/Netlify ayarlarını
-veya kayıtlara bağlı olmayan Storage nesnelerini içermez**; yedeği otomatik
-geri yükleyen bir düğme de yoktur. İşlem tek bir veritabanı işlemi değildir;
-karşılaştırma yapılmasına rağmen yedek boyunca yazıları durdurun. Ayrı bir test
-ortamında verileri ve dosyaları geri yüklemeyi deneyin. Aşağıdaki yönetici
-aracı veya Supabase'in yedekleri ile ayrıca sistem yedeği alın.
+**Geri yükle** şimdilik yalnızca site yedeğinin tarihini, sayılarını ve
+dosyalarını inceler; herhangi bir veriyi değiştirmez. Yeni yedeklerin
+özetlerini de karşılaştırır; eski biçimde özet bulunmadığından içerik
+bütünlüğü doğrulanamaz. Güvenli otomatik geri alma henüz uygulanmadığı için
+geri yükleme devre dışıdır ve işlem öncesi otomatik yedek alınmaz.
+
+#### Site yedeğinin kapsamı ve sınırları
+
+| Tablo | Uygulamadaki içerik |
+| --- | --- |
+| `orders` | Siparişler, notlar, miktar ve durum alanları, üç fotoğraf yolu |
+| `samples` | Numuneler, notlar ve üç fotoğraf yolu |
+| `production_logs` | Üretim geçmişi, üretim notları ve sevkiyat kayıtları |
+| `order_materials` | Sipariş malzeme satırları |
+| `sample_materials` | Numune malzeme satırları |
+| `record_attachments` | Sipariş/numune eklerinin bağlantıları, dosya yolları ve metaverileri |
+
+`mod-display-products` fotoğrafları, `mod-display-documents` ek PDF ve teknik
+belgeleri içerir. Kodda tanımlı bu iki bucket'ın yalnızca kayıtlara bağlı
+olanları değil, listelenebilen tüm **güncel** nesneleri yedeklenir. Canlı
+ortamda kod dışında başka uygulama tablosu veya bucket olup olmadığı
+doğrulanmış değildir. Storage geçmiş sürümleri, Auth kullanıcıları, veritabanı
+şeması/RLS, tüm Storage sahiplik ve özel metaveri bilgileri ile Supabase ve
+Netlify ayarlarının tamamı bu site yedeğiyle garanti edilmez.
+
+Önceki site yedekleri incelenebilir ama tüm bucket envanterini ve bazılarında
+bütünlük özetlerini içermez; bu eksikleri sonradan oluşturulmuş saymayın.
+Storage'ın `listV2` API'si ve indirilen nesnelerin doğruluğu gerçek proje
+sürümünde henüz test edilmemiştir; desteklenmezse işlem hata verir. Güvenli
+aktarılamayan özel karakterli/yol bileşenli nesne adlarında da işlem durur,
+başarı işareti yazılmaz. Dosya listesinde kimlik, değişiklik zamanı, boyut
+ve ETag bulunmalı; indirilen sürümün ETag'i envanterle uyuşmalıdır. Bunlar
+sağlanmazsa yedek tamamlanmaz; aşağıdaki yönetici aracını kullanın. API kontrolleri
+atomik snapshot veya mutlak bütünlük garantisi değildir: yedek boyunca tüm
+cihazlarda yazma ve dosya işlemleri durdurulmalıdır. Site aracı otomatik
+geri yükleme sağlamaz; ayrıca sistem yedeği alın.
+
+#### Ayrı Supabase ortamında test ve geçiş planı
+
+Bu testler **henüz gerçek Supabase, Storage veya Netlify üzerinde yapılmadı**.
+Canlı projeye bağlanmadan aşağıdaki işlemleri yalnızca ayrı, boş ve kaybı
+kabul edilebilir bir test projesinde gerçekleştirin:
+
+1. Ayrı bir Supabase projesi, Auth hesabı, Netlify test sitesi, proje anahtarları
+   ve yerel test yedek klasörleri oluşturun. Test URL ve anahtarlarının canlı
+   projeye ait olmadığını iki kez kontrol edin. Sadece test projesine gereken
+   şema ve migration dosyalarını uygulayın; RLS ve bucket politikalarını
+   doğrulayın. Gizli anahtar ve şifreleri sohbete veya depoya yazmayın.
+2. Gerçek sipariş verisi yerine sahte sipariş ve numuneler; bağlı üretim
+   notları, sevkiyatlar, iki tür malzeme ve ekler oluşturun. Her iki bucket'a
+   iç içe yollarda fotoğraf, açılabilir PDF/teknik belge ve hiçbir kayda bağlı
+   olmayan dosyalar ekleyin. Bir bucket'ı ayrıca boş deneyin; sayfalama için
+   100'den fazla nesne içeren senaryo oluşturun.
+3. Yönetici şifresinin yanlışını, süresi dolan/sonlandırılan oturumu, normal
+   kullanıcı ve doğrudan yetkisiz API isteklerini sınayın; hiçbir yönetici
+   verisi dönmemeli. Sayfa yenileme, normal çıkış ve çoklu Function instance
+   deneme sınırını doğrulayın. Şifrenin normal şifreden farklı olmasını sağlayın.
+4. Yazma işlemlerini durdurup site yedeği alın. Altı tabloyu, ID ve ilişkileri,
+   iki bucket'ın nesne yollarını ve sayılarını envanterle karşılaştırın;
+   dosyaların SHA-256 özetlerini kaynakla karşılaştırıp PDF ve fotoğrafları
+   açın. Listeleme sayfalaması, bucket ayarları ve MIME/metaverilerin gerçekte
+   dönen alanlarını doğrulayın. Yedek sırasında kayıt/dosya değişikliği, eksik
+   referans, ağ kesintisi ve yetki süresi bitmesini deneyin: hiçbirinde eksik
+   yedek başarılı gösterilmemeli. Eski yedek biçimini inceleyin.
+5. Güvenli geri yükleme geliştirilmeden canlı veri değiştiren hiçbir test
+   yapmayın. Ayrı projede geliştirilecek geri yükleme, doğrulanmış yedekten
+   önce güncel güvenlik yedeği almalı; dosyaları ve verileri izole hazırlayıp
+   doğrulamalı; ID ve yolları korumalı; veritabanı ve Storage'ın farklı
+   işlemler olduğunu hesaba katmalıdır. Tekrar geri yükleme, bozuk/eksik
+   dosya, her aşamada hata/ağ kesintisi, süreç sonlanması ve eşzamanlı yazma
+   senaryolarında eski durumun kurtarılması kanıtlanmadan etkinleştirmeyin.
+6. Başarılı geri yükleme testinden sonra altı tablonun tam içeriğini,
+   ilişkileri, iki bucket'ın tüm nesnelerini, fotoğraf/PDF açılmasını, RLS ve
+   uygulama işlemlerini doğrulayın. Güvenli geri dönüş, kurtarma sorumlusu,
+   bakım/yazma durdurma süresi ve canlı öncesi bağımsız sistem yedeği
+   belgelenmeden dağıtım kararı vermeyin.
 
 `scripts/backup.mjs`, Supabase CLI ile veritabanı rol, şema ve verilerini;
 rclone ile projedeki tüm Storage bucket'larının güncel dosyalarını bilgisayara

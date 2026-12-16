@@ -91,7 +91,25 @@ textarea {
 .header-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 1rem;
+}
+
+.admin-link {
+  color: #e5eef7;
+  text-decoration: none;
+}
+
+.admin-link:hover,
+.admin-link:focus {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.admin-status-error {
+  color: #ffe2a8;
+  font-size: 0.75rem;
 }
 
 .signed-in-label {
