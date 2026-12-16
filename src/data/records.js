@@ -164,6 +164,40 @@ export async function loadRecords() {
   };
 }
 
+export async function loadRecord(type, id) {
+  const { client } = await getAuthenticatedClient();
+  const config = getRecordConfig(type);
+  const { data, error } = await client.from(config.table).select("*").eq("id", id).maybeSingle();
+  if (error) throw getDatabaseError(error, "Kayıt yenilenemedi.");
+  return data ? normalizeProductionStatus(data, type) : null;
+}
+
+export async function loadAttachmentCounts() {
+  const { client } = await getAuthenticatedClient();
+  const counts = {};
+  const pageSize = 500;
+  let offset = 0;
+  let total;
+  do {
+    const { data, error, count } = await client
+      .from("record_attachments")
+      .select("id,order_id,sample_id", { count: "exact" })
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw getDatabaseError(error, "Dosya sayıları yenilenemedi.");
+    if (!Array.isArray(data) || typeof count !== "number" || (!data.length && offset < count)) {
+      throw new Error("Dosya sayıları eksiksiz yüklenemedi.");
+    }
+    for (const item of data) {
+      const key = item.order_id ? `orders-${item.order_id}` : `samples-${item.sample_id}`;
+      counts[key] = (counts[key] || 0) + 1;
+    }
+    offset += data.length;
+    total = count;
+  } while (offset < total);
+  return counts;
+}
+
 function createRecordPayload(type, values) {
   const { nameField } = getRecordConfig(type);
   const quantity = Number(values.quantity);

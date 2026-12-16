@@ -7,7 +7,7 @@ import {
   updateRecordFlags,
   deleteRecord,
   getPhotoUrls,
-  loadAttachments,
+  loadAttachmentCounts,
   SAMPLE_STATUSES,
 } from "../data/records";
 import { ORDER_STAGES } from "../utils/production";
@@ -17,6 +17,7 @@ import RecordTable from "./RecordTable";
 import PrintRecordList from "./PrintRecordList";
 import { getTodayInIstanbul } from "../utils/dates";
 import { getMainPhotoPath } from "../utils/image";
+import useAutoRefresh from "../utils/useAutoRefresh";
 
 const VIEWS = ["orders", "samples", "archive"];
 const VIEW_LABELS = {
@@ -60,6 +61,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [syncError, setSyncError] = useState("");
   const [reloadVersion, setReloadVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -142,24 +144,33 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     };
   }, [records]);
 
-  useEffect(() => {
-    let active = true;
-    const pairs = [
-      ...records.orders.map((record) => ["orders", record.id]),
-      ...records.samples.map((record) => ["samples", record.id]),
-    ];
-    Promise.all(pairs.map(async ([type, id]) => {
-      try {
-        const items = await loadAttachments(type, id);
-        return [`${type}-${id}`, items.length];
-      } catch {
-        return [`${type}-${id}`, 0];
-      }
-    })).then((entries) => {
-      if (active) setAttachmentCounts(Object.fromEntries(entries));
-    });
-    return () => { active = false; };
-  }, [records]);
+  useAutoRefresh(async (isActive) => {
+    const [recordsResult, countsResult] = await Promise.allSettled([
+      loadRecords(),
+      loadAttachmentCounts(),
+    ]);
+    if (!isActive()) return;
+
+    const errors = [];
+    if (recordsResult.status === "fulfilled") {
+      setLoadError("");
+      setRecords((current) =>
+        JSON.stringify(current) === JSON.stringify(recordsResult.value)
+          ? current
+          : recordsResult.value
+      );
+    } else {
+      errors.push("Kayıtlar");
+      console.error("Kayıtlar otomatik güncellenemedi:", recordsResult.reason);
+    }
+    if (countsResult.status === "fulfilled") {
+      setAttachmentCounts(countsResult.value);
+    } else {
+      errors.push("Dosya sayıları");
+      console.error("Dosya sayıları otomatik güncellenemedi:", countsResult.reason);
+    }
+    setSyncError(errors.length ? `${errors.join(" ve ")} güncellenemedi. Otomatik olarak tekrar denenecek.` : "");
+  }, !loading && !busy && !formState && !detailState && !deleteState && !printingList);
 
   const activeOrders = records.orders.filter(
     (record) => !record.is_archived
@@ -487,6 +498,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
         </section>
 
         {signOutError && <div className="alert alert-danger" role="alert">{signOutError}</div>}
+        {syncError && <div className="alert alert-warning" role="alert">{syncError}</div>}
 
         <section aria-label="Genel özet" className="summary-grid">
           <RecordCount icon="bi-box-seam" label="Aktif Siparişler" tone="blue" value={activeOrders.length} />

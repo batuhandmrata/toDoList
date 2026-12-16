@@ -27,6 +27,7 @@ before(async () => {
   client.from = (table) => {
     let action = "select";
     let payload;
+    let range;
     const filters = [];
     function execute() {
       if (action === "update" && failUpdate) {
@@ -45,20 +46,46 @@ before(async () => {
       } else if (action === "delete") {
         rows[table] = rows[table].filter((row) => !matches.includes(row));
       }
-      return { data: matches.map((row) => ({ ...row })), error: null };
+      const count = matches.length;
+      if (range) matches = matches.slice(range[0], range[1] + 1);
+      return { data: matches.map((row) => ({ ...row })), error: null, count };
     }
     const builder = {
       select: () => builder,
       order: () => builder,
+      range: (start, end) => { range = [start, end]; return builder; },
       eq: (key, value) => { filters.push([key, value]); return builder; },
       update: (value) => { action = "update"; payload = value; return builder; },
       insert: (value) => { action = "insert"; payload = value; return builder; },
       delete: () => { action = "delete"; return builder; },
       single: async () => { const result = execute(); return { ...result, data: result.data?.[0] ?? null }; },
+      maybeSingle: async () => { const result = execute(); return { ...result, data: result.data?.[0] ?? null }; },
       then: (resolve) => resolve(execute()),
     };
     return builder;
   };
+});
+
+test("tek kayıt güncellenirken mevcut ve silinmiş kayıtlar ayırt edilir", async () => {
+  rows = { orders: [{ id: "order", status: "Bekliyor" }], samples: [] };
+  assert.equal((await records.loadRecord("orders", "order")).id, "order");
+  assert.equal(await records.loadRecord("orders", "deleted"), null);
+});
+
+test("dosya sayıları sayfalar arasında sipariş ve numunelere göre hesaplanır", async () => {
+  rows = {
+    record_attachments: Array.from({ length: 1001 }, (_, index) => ({
+      id: String(index),
+      order_id: index < 600 ? "order" : null,
+      sample_id: index < 600 ? null : "sample",
+    })),
+  };
+  assert.deepEqual(await records.loadAttachmentCounts(), {
+    "orders-order": 600,
+    "samples-sample": 401,
+  });
+  rows.record_attachments = [];
+  assert.deepEqual(await records.loadAttachmentCounts(), {});
 });
 
 after(async () => {

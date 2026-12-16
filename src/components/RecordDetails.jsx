@@ -6,6 +6,7 @@ import {
   deleteMaterialRow,
   getPhotoUrls,
   loadMaterials,
+  loadRecord,
   loadProductionLogs,
   SAMPLE_STATUSES,
   RECORD_TYPES,
@@ -20,6 +21,7 @@ import {
   updateRecord,
 } from "../data/records";
 import { formatDate, formatTimestamp, getTodayInIstanbul } from "../utils/dates";
+import useAutoRefresh from "../utils/useAutoRefresh";
 import {
   calculateRemainingToShip,
   calculateTotalShippedFromLogs,
@@ -145,6 +147,8 @@ export default function RecordDetails({
   const [materialSnapshot, setMaterialSnapshot] = useState([]);
   const [editMode, setEditMode] = useState(false);
   const [editValues, setEditValues] = useState({});
+  const [photoEditing, setPhotoEditing] = useState(false);
+  const [syncError, setSyncError] = useState("");
   const lock = useRef(false);
   const logsRequest = useRef(0);
   const shipmentFormRef = useRef(null);
@@ -216,6 +220,43 @@ export default function RecordDetails({
       active = false;
     };
   }, [activeTab, type, record.id]);
+
+  useAutoRefresh(async (isActive) => {
+    const [recordResult, logsResult, materialsResult] = await Promise.allSettled([
+      loadRecord(type, record.id),
+      loadProductionLogs(type, record.id),
+      activeTab === "materials" ? loadMaterials(type, record.id) : Promise.resolve(null),
+    ]);
+    if (!isActive()) return;
+
+    const errors = [];
+    if (recordResult.status === "fulfilled") {
+      if (!recordResult.value) {
+        errors.push("Kayıt artık bulunamıyor; başka bir cihazda silinmiş olabilir.");
+      } else if (JSON.stringify(recordResult.value) !== JSON.stringify(record)) {
+        onRecordChange?.(recordResult.value);
+      }
+    } else {
+      console.error("Kayıt otomatik güncellenemedi:", recordResult.reason);
+      errors.push("Kayıt güncellenemedi.");
+    }
+    if (logsResult.status === "fulfilled") {
+      setLogs(logsResult.value);
+      setLogsLoaded(true);
+    } else {
+      console.error("Üretim geçmişi otomatik güncellenemedi:", logsResult.reason);
+      errors.push("Üretim geçmişi güncellenemedi.");
+    }
+    if (materialsResult.status === "fulfilled") {
+      if (materialsResult.value) setMaterials(materialsResult.value);
+    } else {
+      console.error("Malzemeler otomatik güncellenemedi:", materialsResult.reason);
+      errors.push("Malzemeler güncellenemedi.");
+    }
+    setSyncError(errors.length ? `${errors.join(" ")} Otomatik olarak tekrar denenecek.` : "");
+  }, !busy && !loadingLogs && !loadingMaterials && !editMode && !materialEditing &&
+    !photoEditing && !editingId && !editingShipmentId && !productionNote &&
+    !shipmentQty && !shipmentNote && productionStatus === (currentRecord.status || "Bekliyor"));
 
   function updateRecordFromChild(next) {
     setCurrentRecord(next);
@@ -750,6 +791,7 @@ export default function RecordDetails({
         </div>
 
         {logError && <div className="alert alert-danger" role="alert">{logError}</div>}
+        {syncError && <div className="alert alert-warning" role="alert">{syncError}</div>}
         {printError && <div className="alert alert-danger" role="alert">{printError}</div>}
         {notice && <div className="alert alert-success" role="status">{notice}</div>}
 
@@ -958,6 +1000,7 @@ export default function RecordDetails({
 
             <PhotoManager
               onChange={updateRecordFromChild}
+              onEditingChange={setPhotoEditing}
               record={currentRecord}
               type={type}
             />

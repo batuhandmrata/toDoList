@@ -9,7 +9,7 @@ import {
 } from "../data/records";
 import { compressImage } from "../utils/image";
 
-export default function PhotoManager({ type, record, onChange }) {
+export default function PhotoManager({ type, record, onChange, onEditingChange }) {
   const [photoUrls, setPhotoUrls] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -22,6 +22,15 @@ export default function PhotoManager({ type, record, onChange }) {
     () => [1, 2, 3].map((slot) => currentRecord[`photo_${slot}_path`]).filter(Boolean),
     [currentRecord]
   );
+
+  useEffect(() => {
+    if (!editing && !loading) setCurrentRecord(record);
+  }, [record, editing, loading]);
+
+  useEffect(() => {
+    onEditingChange?.(editing || loading);
+    return () => onEditingChange?.(false);
+  }, [editing, loading, onEditingChange]);
 
   useEffect(() => {
     let active = true;

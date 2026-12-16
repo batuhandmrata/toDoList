@@ -77,6 +77,11 @@ dosyasına bakın.
 Sipariş ve numune sorguları giriş yapmış Supabase istemcisiyle çalışır; veritabanı
 izinleri ve satır düzeyi erişim Supabase RLS tarafından uygulanır.
 
+Liste ve açık kayıt detayları, sayfayı yenilemeden 30 saniyede bir ve sekmeye
+geri dönüldüğünde güncellenir. Yazılmakta olan bilgiler korunur; ilgili
+düzenleme veya yükleme tamamlanana kadar detay güncellemesi bekler. Bağlantı
+hatasında mevcut bilgiler korunur ve otomatik güncelleme yeniden denenir.
+
 Bu ortamda oturum açmış kullanıcıyla yapılan `limit=0` kontrolleri beklenen
 kolonların üçünü de doğruladı; kayıt satırları okunmadı. RLS politika
 tanımlarının kendisi uygulama kodundan incelenemez. Dashboard'da şu sorguyla

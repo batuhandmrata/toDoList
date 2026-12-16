@@ -7,6 +7,7 @@ import {
   uploadAttachment,
 } from "../data/records";
 import { formatTimestamp } from "../utils/dates";
+import useAutoRefresh from "../utils/useAutoRefresh";
 
 function formatFileSize(size) {
   if (!size) return "0 KB";
@@ -17,9 +18,10 @@ function formatFileSize(size) {
 export default function AttachmentManager({ type, recordId }) {
   const [attachments, setAttachments] = useState([]);
   const [category, setCategory] = useState("Teknik Çizim");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [syncError, setSyncError] = useState("");
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState(null);
   const lock = useRef(false);
@@ -36,24 +38,20 @@ export default function AttachmentManager({ type, recordId }) {
     }
   }
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError("");
-    loadAttachments(type, recordId)
-      .then((items) => {
-        if (active) setAttachments(items);
-      })
-      .catch((err) => {
-        if (active) {
-          setError(err instanceof Error ? err.message : "Dosyalar yüklenemedi.");
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => { active = false; };
-  }, [type, recordId]);
+  useAutoRefresh(async (isActive) => {
+    try {
+      const items = await loadAttachments(type, recordId);
+      if (!isActive()) return;
+      setAttachments(items);
+      setSyncError("");
+    } catch (err) {
+      if (!isActive()) return;
+      console.error("Dosyalar otomatik güncellenemedi:", err);
+      setSyncError("Dosyalar güncellenemedi. Otomatik olarak tekrar denenecek.");
+    } finally {
+      if (isActive()) setLoading(false);
+    }
+  }, !busy);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -152,6 +150,7 @@ export default function AttachmentManager({ type, recordId }) {
       </div>
 
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
+      {syncError && <div className="alert alert-warning" role="alert">{syncError}</div>}
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
 
       <div className="attachment-toolbar">
