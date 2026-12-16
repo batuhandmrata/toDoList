@@ -57,6 +57,100 @@ yapılandırılmalıdır.
 
 ## Sipariş, numune ve üretim geçmişi
 
+### Veritabanı ve dosyaları bilgisayara yedekleme
+
+Supabase Free planında, düzenli otomatik veritabanı yedeği olduğu
+varsayılmamalıdır. Veritabanı yedekleri fotoğraf ve PDF dosyalarının
+içeriğini de kapsamaz. Güvenli bir kopya için **hem veritabanını hem Storage
+dosyalarını** site dışına almak gerekir. GitHub deposu canlı sipariş verilerini
+ve yüklenen dosyaları içermez.
+
+`scripts/backup.mjs`, Supabase CLI ile veritabanı rol, şema ve verilerini;
+rclone ile projedeki tüm Storage bucket'larının güncel dosyalarını bilgisayara
+kopyalar. Her bucket'ı kaynaktan tekrar okuyarak karşılaştırır; ardından yerel
+dosyaların SHA-256 değerlerini `BASARILI.json` dosyasına yazar. Bir adım hata
+verirse bu dosya oluşturulmaz: **böyle bir klasör eksik yedektir**. Araç canlı
+verileri silmez veya değiştirmez ve önceki yedekleri silmez.
+
+Bu kopya Supabase proje ayarlarını, API anahtarlarını, Netlify ortam
+değişkenlerini veya şifreleri otomatik yedeklemez. Supabase tarafından
+yönetilen `auth` ve `storage` şemalarındaki özel politika ve tetikleyicilerin
+de ayrıca yeniden kurulması gerekebilir. Storage geçmiş sürümleri değil,
+güncel dosyalar kopyalanır. Aynı anda yapılan yazılar nedeniyle veritabanı ve
+dosyalar tek bir atomik anlık görüntü değildir: **yedekleme bitene kadar tüm
+cihazlarda veri girişini ve dosya değişikliklerini durdurun**.
+
+#### Bir defalık kurulum
+
+Bu adımları yalnızca güvenilir bir yönetici bilgisayarında uygulayın:
+
+1. Node.js 22 veya üstünü, [Docker Desktop](https://www.docker.com/products/docker-desktop/),
+   [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
+   ve [rclone](https://rclone.org/install/) kurun. Windows'ta `supabase.exe`,
+   `rclone.exe` ve `docker.exe` terminalin PATH'inde olmalıdır. Docker Desktop'ı
+   başlatın. Supabase CLI'nin `--remote` desteği olan güncel sürümünü kullanın.
+2. Supabase Dashboard'da projenizin 20 karakterli proje referansını bulun.
+   Terminalde `supabase login` çalıştırın. Veritabanı parolası istendiğinde
+   yalnızca kendi bilgisayarınızda girin.
+3. Dashboard → **Storage → S3 Configuration → Access keys** bölümünden bir
+   S3 anahtar çifti oluşturun; aynı ekrandaki endpoint ve region değerlerini
+   not edin. Bu anahtarlar **tüm Storage bucket'larına tam erişim sağlar ve
+   RLS'yi aşar**.
+4. Terminalde `rclone config` ile örneğin `supabasebackup` adında yeni bir
+   `s3` kaynağı oluşturun. Sağlayıcı olarak `Other` seçin, S3 anahtarlarını,
+   proje region ve endpoint değerini girin; `env_auth` için `false` seçin.
+   S3 endpoint'i `https://<proje-ref>.supabase.co/storage/v1/s3` veya
+   `https://<proje-ref>.storage.supabase.co/storage/v1/s3` biçiminde olmalı.
+   Diğer seçeneklerde rclone varsayılanlarını kullanabilirsiniz.
+5. Anahtarları, rclone yapılandırmasını ve Supabase oturumunu koruyun;
+   anahtarları sohbetlere, Git'e, web uygulamasına veya komut geçmişine
+   yazmayın. Yedek klasörünü kod deposunun dışında, tercihen şifreli bir harici
+   diskte oluşturun; örneğin `D:\ModYedek`.
+
+#### Her yedeklemede
+
+1. Tüm cihazlarda veri girişi ve dosya işlemlerini durdurun.
+2. Proje klasöründe terminal açın; aşağıdaki iki örnek değeri kendi proje
+   referansınız ve klasörünüzle değiştirip çalıştırın:
+
+   ```powershell
+   node .\scripts\backup.mjs --backup-root "D:\ModYedek" --project-ref "<proje-ref>" --storage-remote "supabasebackup" --writes-paused
+   ```
+
+3. Komut tamamlanana ve oluşan klasörde `BASARILI.json` görünene kadar
+   bekleyin. Hata olursa mesajı kontrol edip yeniden çalıştırın; eksik klasör
+   güvenilir bir yedek değildir. Yeterli disk alanı bırakın; dosya karşılaştırması
+   Storage içeriğini ikinci kez okuduğu için zaman ve internet kullanır.
+4. Yedekleme tamamlandıktan sonra kullanıcılar yeniden çalışabilir. Her gün
+   yedek alın; eski kopyaları da koruyun. Ayrı bir şifreli diskte ikinci kopya
+   bulundurun ve diskin bilgisayara sürekli bağlı kalmamasını sağlayın.
+
+Yedek dosyalarını daha sonra bütünlük açısından kontrol etmek için oluşan
+klasörün adını kullanın:
+
+```powershell
+node .\scripts\backup.mjs --verify "D:\ModYedek\mod-display-OLUSAN-KLASOR"
+```
+
+Bu kontrol dosya eksiklerini ve SHA-256 değişikliklerini bulur; tek başına geri
+yüklemenin çalışacağını veya yedeğin değiştirilmediğini kanıtlamaz. Düzenli
+olarak **ayrı bir test Supabase projesine** geri yükleme denemesi yapın.
+Canlı projeye geri yükleme mevcut verilerin üzerine yazabilir; önce güncel
+kopyayı koruyun. Veritabanı için Supabase'in
+[resmî geri yükleme rehberini](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore),
+Storage için [S3 aktarım rehberini](https://supabase.com/docs/guides/self-hosting/copy-from-platform-s3)
+izleyin; bucket ayarlarını, RLS politikalarını, kullanıcı kimliklerini ve
+Netlify ayarlarını test projesinde ayrıca doğrulayın. Storage dosyalarını doğrudan
+veritabanı tablolarına yazmayın; Storage API/S3 üzerinden yükleyin.
+
+Siteye ortak çalışan hesabıyla erişildiğinden, yönetici anahtarlarını tarayıcıya
+veren veya herkese tam yedek indirme yetkisi tanıyan bir düğme eklenmemiştir.
+Bu araç kendi başına zamanlanmış değildir; yedek alınmadıysa koruma sağlamaz.
+Gerçek yedekler ve geri yükleme testi sizin ortamınızda ayrıca yapılmalıdır.
+
+Kaynak: [Supabase veritabanı yedekleri](https://supabase.com/docs/guides/platform/backups)
+ve [Supabase S3 anahtarlarının yetkileri](https://supabase.com/docs/guides/storage/s3/authentication).
+
 Uygulama mevcut `public.orders`, `public.samples` ve
 `public.production_logs` tablolarını kullanır. Şema oluşturmaz, tabloyu
 silmez/yeniden adlandırmaz ve gerçek zamanlı abonelik açmaz. Sipariş ve numune
