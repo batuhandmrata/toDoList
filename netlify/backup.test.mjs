@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { test } from "node:test";
-import { createBackupHandler } from "./backup.mjs";
+import { createBackupHandler } from "./functions/backup.mjs";
 
 const env = {
   SUPABASE_URL: "https://example.supabase.co",
