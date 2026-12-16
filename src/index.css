@@ -1017,6 +1017,7 @@ textarea {
 }
 
 .record-form-photo-empty {
+  position: relative;
   height: 150px;
   display: grid;
   place-items: center;
@@ -1028,6 +1029,8 @@ textarea {
 
 .record-form-photo-empty input {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   opacity: 0;
@@ -1653,8 +1656,14 @@ textarea {
   margin-top: 0.65rem;
 }
 
+.photo-actions label {
+  position: relative;
+}
+
 .photo-actions label input {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   opacity: 0;
@@ -2572,6 +2581,7 @@ textarea {
 }
 
 .attachment-upload-button {
+  position: relative;
   height: 38px;
   display: inline-flex;
   align-items: center;
@@ -2580,6 +2590,8 @@ textarea {
 
 .attachment-upload-button input {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   opacity: 0;
