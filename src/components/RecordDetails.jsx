@@ -24,6 +24,7 @@ import {
   calculateRemainingToShip,
   calculateTotalShippedFromLogs,
   formatCount,
+  getProductionNotes,
   getStatusTone,
   ORDER_STAGES,
   validateNewShipment,
@@ -134,6 +135,7 @@ export default function RecordDetails({
   const [printing, setPrinting] = useState(false);
   const [printPhotoUrls, setPrintPhotoUrls] = useState({});
   const [printShipments, setPrintShipments] = useState([]);
+  const [printNotes, setPrintNotes] = useState([]);
   const [printError, setPrintError] = useState("");
   const [materialError, setMaterialError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -639,7 +641,7 @@ export default function RecordDetails({
       const [rows, photoUrls, latestLogs] = await Promise.all([
         materialEditing ? Promise.resolve(materials) : loadMaterials(type, record.id),
         getPhotoUrls(paths),
-        type === "orders" ? loadProductionLogs(type, record.id) : Promise.resolve([]),
+        loadProductionLogs(type, record.id),
       ]);
       if (paths.some((path) => !photoUrls[path])) {
         throw new Error("Yazdırma için ürün fotoğrafları yüklenemedi.");
@@ -654,6 +656,7 @@ export default function RecordDetails({
         setMaterials(rows);
         setPrintPhotoUrls(photoUrls);
         setPrintShipments(getShipmentLogs(latestLogs));
+        setPrintNotes(getProductionNotes(latestLogs));
       });
       window.print();
     } catch (error) {
@@ -668,7 +671,7 @@ export default function RecordDetails({
   const currentStatus = currentRecord.status || "Bekliyor";
   const shippedQty = calculateTotalShippedFromLogs(logs);
   const remainingToShip = calculateRemainingToShip(currentRecord.quantity, shippedQty);
-  const noteLogs = logs.filter((log) => log.action_type !== "shipment" && !log.is_deleted);
+  const noteLogs = getProductionNotes(logs);
   const shipmentLogs = getShipmentLogs(logs);
   const progress = Math.min(100, Math.round(shippedQty / Math.max(1, Number(currentRecord.quantity)) * 100));
   const packageInfo = parsePackageInfo(currentRecord.package_size);
@@ -1555,6 +1558,7 @@ export default function RecordDetails({
       <PrintOrder
         materials={materials}
         photoUrls={printPhotoUrls}
+        productionNotes={printNotes}
         record={currentRecord}
         shipments={printShipments}
         type={type}

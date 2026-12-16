@@ -3,11 +3,22 @@ import test from "node:test";
 import {
   calculateRemainingToShip,
   calculateTotalShippedFromLogs,
+  getProductionNotes,
   normalizeProductionStatus,
   validateNewShipment,
 } from "./production.js";
 import { getDueInfo, getTodayInIstanbul } from "./dates.js";
 import { getMainPhotoPath } from "./image.js";
+
+test("üretim notları sevkiyatları ve silinen kayıtları içermez", () => {
+  const logs = [
+    { id: 1, action_type: "note", description: "Üretim notu" },
+    { id: 2, action_type: null, description: "Eski not" },
+    { id: 3, action_type: "shipment", description: "Sevkiyat" },
+    { id: 4, action_type: "note", is_deleted: true, description: "Silinmiş not" },
+  ];
+  assert.deepEqual(getProductionNotes(logs).map((log) => log.id), [1, 2]);
+});
 
 test("sipariş ve numune eski durumları kendi akışlarına göre gösterilir", () => {
   assert.equal(normalizeProductionStatus({ status: "Paketleme" }).status, "Üretimde");

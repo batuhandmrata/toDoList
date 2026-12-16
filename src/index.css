@@ -3089,7 +3089,7 @@ textarea {
 @media print {
   @page {
     size: A4;
-    margin: 0;
+    margin: 12mm;
   }
 
   html,
@@ -3110,15 +3110,24 @@ textarea {
     position: relative;
     left: auto;
     width: 100%;
-    height: 295mm;
-    overflow: hidden;
+    height: auto;
+    overflow: visible;
     visibility: visible;
     break-after: avoid-page;
     page-break-after: avoid;
   }
 
   .print-list-sheet {
-    transform: scale(var(--list-scale, 1));
+    position: static;
+    width: 100%;
+  }
+
+  .print-list-sheet thead {
+    display: table-header-group;
+  }
+
+  .print-list-sheet tr {
+    break-inside: avoid;
   }
 
   .app-header,
@@ -3150,9 +3159,8 @@ textarea {
   .print-order-sheet {
     display: block;
     width: 100%;
-    min-height: 295mm;
     box-sizing: border-box;
-    padding: 15mm 15mm 2mm;
+    padding: 0;
     color: #0f172a;
     font-family: Arial, sans-serif;
     break-after: avoid-page;
@@ -3160,10 +3168,11 @@ textarea {
   }
 
   .print-order-body {
-    display: flex;
-    min-height: 278mm;
-    flex-direction: column;
-    gap: 12px;
+    display: block;
+  }
+
+  .print-order-sections {
+    margin-top: 12px;
   }
 
   .print-order-header {
@@ -3386,6 +3395,42 @@ textarea {
   .print-shipment-section th:nth-child(3) { width: 20mm; }
   .print-shipment-section tr { break-inside: avoid; }
 
+  .print-production-section { break-inside: auto; }
+
+  .print-production-status {
+    margin: 0;
+    padding: 1.5mm 3mm;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+    break-inside: avoid;
+  }
+
+  .print-production-section table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .print-production-section thead { display: table-header-group; }
+
+  .print-production-section th,
+  .print-production-section td {
+    padding: 1mm 2mm;
+    border: 1px solid #cbd5e1;
+    font-size: 10px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .print-production-section th {
+    background: #f1f5f9;
+    text-align: left;
+  }
+
+  .print-production-section th:first-child { width: 33mm; }
+  .print-production-section tr { break-inside: avoid; }
+
   .print-order-notes {
     min-height: 20mm;
     margin: 0;
@@ -3411,8 +3456,8 @@ textarea {
     font-size: 9px;
   }
 
-  .print-order-compact .print-order-body {
-    gap: 6px;
+  .print-order-compact .print-order-sections {
+    margin-top: 6px;
   }
 
   .print-order-compact .print-order-header {

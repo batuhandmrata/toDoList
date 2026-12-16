@@ -451,8 +451,6 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           throw new Error("Liste fotoğraflarından biri yazdırma için yüklenemedi.");
         }
       }));
-      const availableHeight = sheet.offsetWidth * (267 / 180);
-      sheet.style.setProperty("--list-scale", Math.min(1, availableHeight / sheet.offsetHeight));
       window.print();
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Liste yazdırılmak üzere hazırlanamadı.");

@@ -1,12 +1,15 @@
 import { RECORD_TYPES } from "../data/records";
 import { formatDate, formatTimestamp, getTodayInIstanbul } from "../utils/dates";
 import { parsePackageInfo } from "../utils/package";
-import { calculateRemainingToShip, calculateTotalShippedFromLogs, formatCount } from "../utils/production";
+import { calculateRemainingToShip, calculateTotalShippedFromLogs, formatCount, ORDER_STAGES } from "../utils/production";
 
-export default function PrintOrder({ type, record, materials, photoUrls, shipments }) {
+export default function PrintOrder({ type, record, materials, photoUrls, shipments, productionNotes }) {
   const config = RECORD_TYPES[type];
   const packageInfo = parsePackageInfo(record.package_size);
   const shipped = calculateTotalShippedFromLogs(shipments);
+  const productionStatus = type === "orders"
+    ? ORDER_STAGES.filter((stage) => (record.active_stages || []).includes(stage)).join(", ") || "Bekliyor"
+    : record.status || "Bekliyor";
 
   const photos = [1, 2, 3]
     .map((slot) => ({
@@ -130,6 +133,24 @@ export default function PrintOrder({ type, record, materials, photoUrls, shipmen
               </table>
             </section>
           )}
+
+          <section className="print-order-section print-production-section">
+            <h2>Üretim Detayları</h2>
+            <p className="print-production-status">
+              <strong>{type === "orders" ? "Aktif aşamalar" : "Genel durum"}:</strong> {productionStatus}
+            </p>
+            <table>
+              <thead><tr><th>Tarih</th><th>Üretim notu</th></tr></thead>
+              <tbody>
+                {productionNotes.length ? productionNotes.map((note) => (
+                  <tr key={note.id}>
+                    <td>{formatTimestamp(note.created_at)}</td>
+                    <td>{note.description || "—"}</td>
+                  </tr>
+                )) : <tr><td colSpan="2">Henüz üretim notu eklenmemiş.</td></tr>}
+              </tbody>
+            </table>
+          </section>
         </div>
 
         <div className="print-order-bottom">

@@ -86,6 +86,10 @@ export function calculateTotalShippedFromLogs(logs = []) {
   }, 0);
 }
 
+export function getProductionNotes(logs) {
+  return logs.filter((log) => log.action_type !== "shipment" && !log.is_deleted);
+}
+
 export function validateNewShipment({ shipmentQty }) {
   const num = Number(shipmentQty);
   if (!Number.isInteger(num) || num <= 0) {
