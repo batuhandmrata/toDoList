@@ -11,6 +11,7 @@ Publishable key (`sb_publishable_...`) kullanın.
 | `SUPABASE_URL` | Netlify Build ve Functions; yerelde `.env` | Supabase proje URL'si |
 | `SUPABASE_ANON_KEY` | Netlify Build ve Functions; yerelde `.env` | Publishable key; tarayıcı bundle'ında görünür olması normaldir |
 | `MODDISPLAY_AUTH_EMAIL` | Yalnızca Netlify Functions; yerelde `.env` | Supabase Auth'taki ortak hesabın dahili e-posta adresi; Vite bunu frontend bundle'ına aktarmaz |
+| `SUPABASE_SERVICE_ROLE_KEY` | Netlify Functions; yerelde `.env` | Siteden yedek almak için sunucu tarafı Supabase Secret veya eski service-role anahtarı |
 
 ### Supabase Dashboard
 
@@ -26,21 +27,29 @@ nedenle teknik adres kişisel çalışan adresi olmamalıdır.
 ### Netlify
 
 Netlify **Project configuration → Environment variables** bölümünde yukarıdaki
-üç değişkeni tanımlayın:
+dört değişkeni tanımlayın:
 
 - `SUPABASE_URL` ve `SUPABASE_ANON_KEY`: Build ve Functions kapsamlarında.
 - `MODDISPLAY_AUTH_EMAIL`: yalnızca Functions kapsamlarında.
+- `SUPABASE_SERVICE_ROLE_KEY`: mümkünse yalnızca Functions kapsamında. Supabase
+  Dashboard'daki proje **Settings → API Keys** bölümünden Secret key'i alın
+  (eski projelerde service-role key de kullanılabilir). Anahtarı sadece
+  Netlify'a girin; Git'e, sohbete veya istemci koduna koymayın. RLS'yi aşar.
 
 Değişkenleri ekledikten veya güncelledikten sonra yeni deploy başlatın. Function
-`netlify/functions/login.mjs` konumundadır. Hiçbir parola veya Secret/service-role
-key Netlify Build ya da frontend yapılandırmasına eklenmemelidir.
+ortam değişkeni kapsamı seçimi planınızda yoksa (Netlify Free gibi), değişken
+tüm kapsamlarda bulunur ve build betikleri de anahtarı okuyabilir. Bu durumda
+build/deploy yetkilerini ve bağımlılıkları kısıtlayın. Mevcut Vite yapılandırması
+bu anahtarı frontend bundle'ına aktarmaz. Kapsam seçimi varsa yalnızca Functions
+seçerek build ortamına da açmayın.
 
 ### Yerel geliştirme ve test
 
 1. `npm install` çalıştırın.
-2. `.env.example` dosyasını `.env` olarak kopyalayın ve üç değişkeni yerel
-   değerlerle doldurun. `.env` Git tarafından yok sayılır. `SUPABASE_ANON_KEY`
-   alanına yalnızca Publishable key koyun.
+2. `.env.example` dosyasını `.env` olarak kopyalayın ve değişkenleri yerel
+   değerlerle doldurun. Secret key yalnızca yedekleme özelliği için gereklidir.
+   `.env` Git tarafından yok sayılır. `SUPABASE_ANON_KEY` alanına yalnızca
+   Publishable key koyun.
 3. `npx netlify-cli dev` çalıştırın. Giriş Function'ı bu komut üzerinden
    kullanılmalıdır; yalnızca `npm run dev` Vite sunucusu Netlify Function
    endpoint'ini sağlamaz.
@@ -64,6 +73,38 @@ varsayılmamalıdır. Veritabanı yedekleri fotoğraf ve PDF dosyalarının
 içeriğini de kapsamaz. Güvenli bir kopya için **hem veritabanını hem Storage
 dosyalarını** site dışına almak gerekir. GitHub deposu canlı sipariş verilerini
 ve yüklenen dosyaları içermez.
+
+#### Siteden sipariş ve numune yedeği
+
+Netlify'da `SUPABASE_SERVICE_ROLE_KEY` tanımlanıp yeniden deploy edildikten
+sonra siteye giriş yapın ve üstteki **Yedek al** düğmesini kullanın. Tüm
+cihazlarda veri girişini durdurduğunuzu onaylayın, **Klasör seç ve yedekle**
+düğmesine basıp klasörü seçin. Sayfayı işlem bitene kadar açık bırakın.
+Klasör seçimi için HTTPS üzerinde güncel Chrome veya Edge gibi
+`showDirectoryPicker` destekleyen bir tarayıcı gerekir; desteklemeyen
+tarayıcılarda işlem yapılamaz.
+
+Seçtiğiniz klasörün altında yeni bir yedek klasörü açılır. `veriler`
+klasöründeki JSON dosyaları bütün sipariş, numune, üretim geçmişi, malzeme ve
+ek kayıtlarını; `dosyalar` klasörü kayıtlara bağlı fotoğraf ve belgeleri
+içerir. `BASARILI.json` dosyası, satır sayıları ile orijinal dosya yolları ve
+yerel dosya adları arasındaki eşleşmeyi tutar. Yedek sırasında veriler tekrar
+okunup karşılaştırılır; hata, eksik dosya veya değişiklikte bu dosya
+oluşturulmaz. **BASARILI.json olmayan klasör eksik yedektir.**
+
+Kullanıcının seçimi doğrultusunda, ortak site hesabıyla giriş yapan herkes bu
+verileri indirebilir; servis diğer Supabase hesaplarını reddeder. Sunucudaki
+gizli anahtar yalnızca bu doğrulamadan sonra yedek verilerini okumak ve
+kayıtlara bağlı dosyalar için kısa süreli indirme adresi üretmek için
+kullanılır; tarayıcıya gönderilmez. Ortak giriş bilgilerini yalnızca yedeklere
+erişmesini istediğiniz kişilerle paylaşın.
+
+Bu düğme **veritabanı şemasını, RLS politikalarını, Supabase/Netlify ayarlarını
+veya kayıtlara bağlı olmayan Storage nesnelerini içermez**; yedeği otomatik
+geri yükleyen bir düğme de yoktur. İşlem tek bir veritabanı işlemi değildir;
+karşılaştırma yapılmasına rağmen yedek boyunca yazıları durdurun. Ayrı bir test
+ortamında verileri ve dosyaları geri yüklemeyi deneyin. Aşağıdaki yönetici
+aracı veya Supabase'in yedekleri ile ayrıca sistem yedeği alın.
 
 `scripts/backup.mjs`, Supabase CLI ile veritabanı rol, şema ve verilerini;
 rclone ile projedeki tüm Storage bucket'larının güncel dosyalarını bilgisayara
@@ -143,9 +184,8 @@ izleyin; bucket ayarlarını, RLS politikalarını, kullanıcı kimliklerini ve
 Netlify ayarlarını test projesinde ayrıca doğrulayın. Storage dosyalarını doğrudan
 veritabanı tablolarına yazmayın; Storage API/S3 üzerinden yükleyin.
 
-Siteye ortak çalışan hesabıyla erişildiğinden, yönetici anahtarlarını tarayıcıya
-veren veya herkese tam yedek indirme yetkisi tanıyan bir düğme eklenmemiştir.
-Bu araç kendi başına zamanlanmış değildir; yedek alınmadıysa koruma sağlamaz.
+Bu yönetici aracı ve sitedeki düğme kendi başlarına zamanlanmış değildir;
+yedek alınmadıysa koruma sağlamaz.
 Gerçek yedekler ve geri yükleme testi sizin ortamınızda ayrıca yapılmalıdır.
 
 Kaynak: [Supabase veritabanı yedekleri](https://supabase.com/docs/guides/platform/backups)

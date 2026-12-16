@@ -809,6 +809,33 @@ textarea {
   width: min(100%, 820px);
 }
 
+.backup-modal {
+  width: min(100%, 600px);
+}
+
+.backup-modal .record-modal-header {
+  flex-direction: row;
+}
+
+.backup-confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.backup-confirmation input {
+  flex: 0 0 auto;
+  margin-top: 0.25rem;
+}
+
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
 .record-modal-header {
   display: flex;
   align-items: flex-start;
@@ -2948,6 +2975,15 @@ textarea {
 
   .app-header-inner {
     min-height: 66px;
+    gap: 0.5rem;
+  }
+
+  .header-actions {
+    gap: 0.4rem;
+  }
+
+  .navbar-brand-logo {
+    width: clamp(90px, 35vw, 160px);
   }
 
   .signed-in-label {

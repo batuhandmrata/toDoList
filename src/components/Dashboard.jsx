@@ -18,6 +18,7 @@ import PrintRecordList from "./PrintRecordList";
 import { getTodayInIstanbul } from "../utils/dates";
 import { getMainPhotoPath } from "../utils/image";
 import useAutoRefresh from "../utils/useAutoRefresh";
+import BackupDialog from "./BackupDialog";
 
 const VIEWS = ["orders", "samples", "archive"];
 const VIEW_LABELS = {
@@ -72,6 +73,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   const [photoUrls, setPhotoUrls] = useState({});
   const [attachmentCounts, setAttachmentCounts] = useState({});
   const [printingList, setPrintingList] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
   const [toasts, setToasts] = useState([]);
   const [archiveSubView, setArchiveSubView] = useState("orders");
   const mutationLock = useRef(false);
@@ -479,6 +481,9 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           </div>
           <div className="header-actions">
             <span className="signed-in-label">Oturum açık</span>
+            <button className="btn btn-outline-light btn-sm" onClick={() => setBackupOpen(true)} type="button">
+              Yedek al
+            </button>
             <button className="btn btn-outline-light btn-sm" onClick={onSignOut} type="button">
               Çıkış Yap
             </button>
@@ -766,6 +771,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           type={formState.type}
         />
       )}
+      {backupOpen && <BackupDialog onClose={() => setBackupOpen(false)} />}
       {detailState && (
         <RecordDetails
           key={`${detailState.type}-${detailState.record.id}`}
