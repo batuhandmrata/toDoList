@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
@@ -9,11 +9,19 @@ import { parseArgs } from "node:util";
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REQUIRED_BUCKETS = ["mod-display-products", "mod-display-documents"];
+const LOCAL_SUPABASE_CLI = path.join(REPOSITORY_ROOT, "node_modules", "supabase", "dist", "supabase.js");
+
+export function commandInvocation(command, args) {
+  if (command === "supabase" && existsSync(LOCAL_SUPABASE_CLI)) {
+    return { executable: process.execPath, args: [LOCAL_SUPABASE_CLI, ...args] };
+  }
+  return { executable: process.platform === "win32" ? `${command}.exe` : command, args };
+}
 
 function runCommand(command, args, { capture = false } = {}) {
-  const executable = process.platform === "win32" ? `${command}.exe` : command;
+  const invocation = commandInvocation(command, args);
   return new Promise((resolve, reject) => {
-    const child = spawn(executable, args, {
+    const child = spawn(invocation.executable, invocation.args, {
       shell: false,
       stdio: capture ? ["ignore", "pipe", "ignore"] : "inherit",
     });
@@ -53,7 +61,7 @@ async function listBuckets(run, remote) {
   return buckets.sort();
 }
 
-async function fileManifest(root, current = root) {
+export async function fileManifest(root, current = root) {
   const files = [];
   for (const entry of await readdir(current, { withFileTypes: true })) {
     const file = path.join(current, entry.name);

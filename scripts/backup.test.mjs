@@ -2,11 +2,22 @@ import assert from "node:assert/strict";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import process from "node:process";
 import { test } from "node:test";
-import { createBackup, verifyBackup } from "./backup.mjs";
+import { commandInvocation, createBackup, verifyBackup } from "./backup.mjs";
 
 const projectRef = "abcdefghijklmnopqrst";
 const options = { projectRef, storageRemote: "backup", writesPaused: true };
+
+test("projedeki Supabase CLI Node ile calistirilir", async () => {
+  const invocation = commandInvocation("supabase", ["--version"]);
+  assert.equal(invocation.executable, process.execPath);
+  assert.match(invocation.args[0], /supabase[\\/]dist[\\/]supabase\.js$/);
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const { stdout } = await promisify(execFile)(invocation.executable, invocation.args);
+  assert.match(stdout, /^\d+\.\d+\.\d+/);
+});
 
 async function temporaryRoot(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), "mod-backup-test-"));

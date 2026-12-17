@@ -203,12 +203,117 @@ kabul edilebilir bir test projesinde gerçekleştirin:
    bakım/yazma durdurma süresi ve canlı öncesi bağımsız sistem yedeği
    belgelenmeden dağıtım kararı vermeyin.
 
+#### Yeni Windows sistem yedeği
+
+Proje klasöründe **`YedekAl.cmd`** dosyasına çift tıklayın veya bir terminalde
+`node .\scripts\system-backup.mjs` çalıştırın. Bu yeni yol rclone kullanmaz;
+eski `scripts/backup.mjs` ve eski yedeklerin incelemesi korunmuştur.
+Docker Desktop açık olmalı; Node.js, Git, proje bağımlılıkları ve yerel
+`public.ecr.aws/supabase/postgres:17.12.0.002` Docker imajı bulunmalıdır.
+Güvenlik açısından yalnızca bağlantı davranışı incelenmiş proje içi Supabase
+CLI 3.6.0 kabul edilir; farklı sürüm kullanıldığında araç bağlantı kurmaz.
+Bu istemci PostgreSQL 17'den yeni sunucuları yedekleyemez; desteklenmeyen sürümde
+işlem başarısız olur. Docker veya CLI erişilemezse mevcut yedekler etkilenmez.
+
+İlk kullanımda Supabase Dashboard → **Connect → Session pooler** ekranındaki
+proje referansını ve sunucu adını girin. Parolayı bağlantı adresiyle birlikte
+değil, gizli parola istemine girin. Storage için Dashboard'daki sunucu tarafı
+`sb_secret_...` veya eski `service_role` anahtarını gizli isteme girin.
+Son olarak en az 16 karakterli, diğer parolalardan farklı bir yedek şifreleme
+parolası oluşturun. Uzun ve rastgele bir parola kullanın; parolayı ayrıca
+güvenli bir parola kasasında saklayın. **Kaybolursa yedek açılamaz.**
+Bu değerleri sohbet, komut satırı argümanı veya Git'e yazmayın. Kayıtlı
+veritabanı parolasını bilmiyorsanız güvenli kasanızdan bulun; **parolayı
+sıfırlamak mevcut bağlantıları bozabilir**, otomatik sıfırlama yapılmaz.
+Yedek klasörünün var olması ve kaynak deposunun dışında bulunması gerekir.
+Önerilen masaüstü klasörü OneDrive altındaysa şifreli arşiv ve özet rapor
+eşitlenebilir; OneDrive hesap erişimlerini ayrıca yönetin.
+
+Bilgiler `%LOCALAPPDATA%\ModDisplayBackup\credentials.dat` dosyasında Windows
+DPAPI ile yalnızca aynı Windows kullanıcı hesabında açılabilecek şekilde
+şifrelenir. Yönetici yetkisi veya aynı hesaba erişimi olan kötü amaçlı yazılım
+bu korumayı aşabilir. Şifreleme parolası da sonraki kullanımlar için aynı
+şekilde korunur; bağımsız kurtarma için parola kasasındaki kopya gereklidir.
+Bilgileri yenilemek için `node .\scripts\system-backup.mjs --setup` kullanın;
+bu işlem tek başına Supabase'e bağlanmaz veya yedek almaz. Eski yedekler
+oluşturuldukları sıradaki parolayla korunmaya devam eder.
+Supabase CLI rol dökümü için parolayı geçici Docker konteynerine aktarır;
+Docker yönetim erişimi olanlar işlem sırasında konteyner ortamını görebilir.
+Komut her çalışmada, bağlantıdan **önce** alınacak verileri ve yetkileri
+gösterir; bütün cihazlarda yazmayı durdurduğunuzu `EVET` ile onaylamadan
+bağlanmaz.
+
+Araç mevcut `postgres` hesabıyla TLS sertifikasını doğrulayarak şema, veriler,
+Auth kullanıcı ve kimlik kayıtları dahil erişilebilir veritabanını ve rolleri
+okur; ayrı olarak iki uygulama bucket'ının güncel nesnelerini ve Git tarafından
+listelenen mevcut kaynak/migration dosyalarını kopyalar. Veritabanında geçici
+rol, kullanıcı veya yetki oluşturmaz. Postgres hesabının ilgili tüm tabloları
+ve rolleri okuyabilmesi gerekir; Storage secret/service-role anahtarı RLS'yi
+aşan geniş yetki taşır. Eksik yetki, desteklenmeyen tablo, erişilemeyen dosya,
+değişen envanter veya sayı uyuşmazlığı işlemi durdurur.
+
+Veritabanı dökümündeki satır sayıları canlı tablo sayılarıyla; dosyalar ikinci
+indirmeyle ve SHA-256 ile karşılaştırılır. Kopyalanan dosyalar tekrar okunup
+özetlenir. Sonuç ayrı tarihli klasördedir. Veritabanı, Auth, Storage, kaynak
+kodu ve ayrıntılı dosya özetleri `YEDEK.mdbak` içinde AES-256-GCM ile
+şifrelenir; `YEDEK_RAPORU.txt` şifrelenmemiş özet sayıları ve arşiv özetini
+gösterir. Rapor ve dış manifest parola tabanlı HMAC ile korunur.
+**`BASARILI.json` yoksa yedek tamamlanmamıştır.** Sonradan kontrol etmek için
+parola güvenli isteme girilir:
+
+```powershell
+node .\scripts\system-backup.mjs --verify "D:\ModYedek\olusan-yedek-klasoru"
+```
+
+Şifreli arşiv birden fazla kez, rapor ve manifest yazıldıktan sonra yeniden
+yerel diskten okunur. Bu, eksik
+veya bozulan yerel kopyayı tespit eder; OneDrive'ın buluta yüklemeyi
+tamamladığını kanıtlamaz. OneDrive senkronizasyon durumunu ayrıca kontrol edin.
+Yedekleme sırasında OneDrive dışında, Windows kullanıcı izinleri kısıtlanmış
+yerel geçici klasörde **şifrelenmemiş çalışma dosyaları** bulunur ve işlem
+sonunda silinir. Ani kapanma veya silme hatası bunları bırakabilir; hata
+mesajındaki klasörü güvenle temizleyin. Silme güvenli disk silme garantisi
+değildir; bilgisayarda BitLocker gibi tam disk şifrelemesi önerilir.
+
+Arşiv biçimi, ileride bağımsız kurtarma araçları geliştirilebilmesi için:
+`MODBACKUP1\n` (11 bayt), 16 bayt scrypt tuzu, 12 bayt GCM nonce, şifreli TAR
+akışı ve son 16 baytta GCM etiketi. Başlık GCM ek doğrulama verisidir. Anahtar
+paroladan scrypt (`N=32768`, `r=8`, `p=1`, 32 bayt) ile türetilir. Dış
+manifestteki `authentication`, `auth_salt` ile aynı scrypt parametrelerinden
+türetilen ayrı anahtarla, `authentication` alanı çıkarılmış manifestin
+boşluksuz UTF-8 JSON gösterimi üzerinde HMAC-SHA-256 değeridir. Otomatik geri
+yükleme uygulanmamıştır.
+
+Git tarafından yok sayılan dosyalar (özellikle `.env` ve yerel SQL yedekleri)
+kopyalanmaz; gizli anahtar dosyası adları saptanırsa işlem durur. Git'in
+yoksaymadığı dosyaların içeriklerinde gizli bilgi bulunmadığını ayrıca
+denetleyin. Kaynak kodu kontrol edilmemiş yerel değişiklikleri de içerebilir.
+Supabase/Netlify proje ayarları, API anahtarları, Vault kök şifreleme anahtarı,
+özel veritabanı rol parolaları ve Storage geçmiş sürümleri kapsanmaz.
+Döküm ve dosyalar tek atomik anlık görüntü değildir; kullanıcılar yedek bitene
+kadar yazmamalıdır. Satır sayımı, satır sayısı değişmeden yapılan içerik
+değişikliklerini saptamaz. Doğrulama gerçek geri yüklenebilirliği kanıtlamaz.
+Gerçek proje ve ayrı test projesine geri yükleme henüz denenmemiştir; ilk
+gerçek yedek için uygulamadaki onaydan önce bu sınırlamaları değerlendirin.
+Bkz. [Supabase yedekleme ve geri yükleme sınırları](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore).
+
+#### Önceki yönetici aracı
+
 `scripts/backup.mjs`, Supabase CLI ile veritabanı rol, şema ve verilerini;
 rclone ile projedeki tüm Storage bucket'larının güncel dosyalarını bilgisayara
 kopyalar. Her bucket'ı kaynaktan tekrar okuyarak karşılaştırır; ardından yerel
 dosyaların SHA-256 değerlerini `BASARILI.json` dosyasına yazar. Bir adım hata
 verirse bu dosya oluşturulmaz: **böyle bir klasör eksik yedektir**. Araç canlı
-verileri silmez veya değiştirmez ve önceki yedekleri silmez.
+verileri silmek veya değiştirmek için tasarlanmamıştır ve önceki yedekleri
+silmez. Bununla birlikte CLI'nin proje referansıyla bağlantı kurarken geçici
+veritabanı rolü oluşturma ihtimali ve kullanılan sürümdeki bağlantı yöntemi
+ayrıca doğrulanmalıdır. Üretimde hiçbir değişikliğe izin verilmiyorsa aşağıdaki
+komutu bu doğrulama yapılmadan çalıştırmayın.
+
+Bu araç henüz kaynak kodu yedeği veya veritabanı kayıt sayısı raporu üretmez.
+`BASARILI.json`, istenen eksiksiz sistem yedeğinin alındığını veya Auth dahil
+geri yüklemenin denenmiş olduğunu göstermez. Projeye kurulu Supabase CLI
+varsa araç bunu kullanır; aksi halde PATH üzerinde `supabase` arar.
 
 Bu kopya Supabase proje ayarlarını, API anahtarlarını, Netlify ortam
 değişkenlerini veya şifreleri otomatik yedeklemez. Supabase tarafından
