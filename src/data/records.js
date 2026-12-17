@@ -164,6 +164,19 @@ export async function loadRecords() {
   };
 }
 
+export async function loadLiveActivity() {
+  const { client } = await getAuthenticatedClient();
+  const { data, error } = await client.rpc("live_activity_feed");
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") {
+      throw new Error("Canlı akış kullanılamıyor. Canlı akış veritabanı migration'ı uygulanmalı.");
+    }
+    throw getDatabaseError(error, "Canlı akış yüklenemedi.");
+  }
+  if (!Array.isArray(data)) throw new Error("Canlı akış yanıtı okunamadı.");
+  return data;
+}
+
 export async function loadRecord(type, id) {
   const { client } = await getAuthenticatedClient();
   const config = getRecordConfig(type);

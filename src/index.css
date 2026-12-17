@@ -264,6 +264,7 @@ textarea {
   gap: 0.35rem;
   margin-top: 1.6rem;
   border-bottom: 1px solid #dfe5ec;
+  overflow-x: auto;
 }
 
 .dashboard-nav-link {
@@ -278,6 +279,8 @@ textarea {
   color: #718094;
   font-size: 0.9rem;
   font-weight: 600;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .dashboard-nav-link:hover,
@@ -1338,6 +1341,42 @@ textarea {
   font-size: 0.86rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.live-activity {
+  max-width: 760px;
+}
+
+.live-activity .records-section-heading {
+  margin-bottom: 1rem;
+}
+
+.live-activity-item,
+.live-activity-item .production-log-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.live-activity-item .production-log-meta {
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.live-activity-type {
+  color: #1d527a;
+  font-weight: 700;
+}
+
+.live-activity-title {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: #243f56;
+  overflow-wrap: anywhere;
+}
+
+.live-activity-actor {
+  color: #718094;
+  font-size: 0.75rem;
 }
 
 .history-empty {
@@ -3043,7 +3082,7 @@ textarea {
   }
 
   .dashboard-nav-link {
-    flex: 1;
+    flex: 0 0 auto;
     padding: 0.8rem 0.35rem;
     font-size: 0.8rem;
   }

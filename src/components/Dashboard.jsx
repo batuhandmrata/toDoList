@@ -19,12 +19,14 @@ import { getTodayInIstanbul } from "../utils/dates";
 import { getMainPhotoPath } from "../utils/image";
 import useAutoRefresh from "../utils/useAutoRefresh";
 import AdminControls from "./AdminControls";
+import LiveActivity from "./LiveActivity";
 
-const VIEWS = ["orders", "samples", "archive"];
+const VIEWS = ["orders", "samples", "archive", "activity"];
 const VIEW_LABELS = {
   orders: "Siparişler",
   samples: "Numuneler",
   archive: "Arşiv",
+  activity: "Canlı Akış",
 };
 
 function getRecordName(type, record) {
@@ -189,6 +191,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   };
 
   const filteredItems = useMemo(() => {
+    if (view === "activity") return [];
     const items =
       view === "archive"
         ? [
@@ -226,6 +229,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
   }, [view, archiveSubView, records, search, customerFilter, statusFilter, sortDirection]);
 
   const customers = useMemo(() => {
+    if (view === "activity") return [];
     const source =
       view === "archive"
         ? records[archiveSubView].filter((record) => record.is_archived)
@@ -442,7 +446,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
     else handleReprocess(type, record);
   }
 
-  const activeTitle = view === "archive"
+  const activeTitle = view === "activity" ? "" : view === "archive"
     ? `${RECORD_TYPES[archiveSubView].pluralLabel} Arşivi`
     : `Aktif ${RECORD_TYPES[view].pluralLabel}`;
 
@@ -515,7 +519,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
               type="button"
             >
               {VIEW_LABELS[item]}
-              <span className="dashboard-nav-count">{viewCounts[item]}</span>
+              {item !== "activity" && <span className="dashboard-nav-count">{viewCounts[item]}</span>}
             </button>
           ))}
         </nav>
@@ -541,7 +545,7 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
           </div>
         )}
 
-        <section aria-labelledby="records-title" className="records-section">
+        {view === "activity" ? <LiveActivity /> : <section aria-labelledby="records-title" className="records-section">
           <div className="records-section-heading">
             <div>
               <h2 id="records-title">{activeTitle} ({filteredItems.length})</h2>
@@ -668,14 +672,14 @@ export default function Dashboard({ session, onSignOut, signOutError }) {
               attachmentCounts={attachmentCounts}
             />
           )}
-        </section>
+        </section>}
 
         <footer className="app-footer">
           <span>MOD DISPLAY · Üretim Takip</span>
         </footer>
       </main>
 
-      {view !== "archive" && !detailState && !formState && (
+      {view !== "archive" && view !== "activity" && !detailState && !formState && (
         <PrintRecordList
           items={filteredItems}
           photoUrls={photoUrls}

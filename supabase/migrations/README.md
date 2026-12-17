@@ -14,6 +14,20 @@ Migration şunları ekler:
 
 Secret/service-role key migration için kullanılmamalıdır.
 
+## Canlı Akış
+
+Mevcut üretim migration'ları uygulandıktan sonra
+`20261217170000_live_activity.sql` dosyasının tamamını Supabase SQL Editor'da
+bir kez çalıştırın. Bu işlem otomatik yapılmaz. Migration mevcut satırları
+değiştirmez; yeni olay tablosu, RLS politikası, indeksler ve tetikleyiciler
+ekler. Uygulama yalnızca giriş yapmış kullanıcıların görebildiği kayıtları
+gösterir. Eski üretim ve sevk kayıtları ile mevcut kayıtların oluşturulma
+tarihleri kullanılır; migration öncesinde kaydedilmemiş eski değerler
+geriye dönük oluşturulamaz. Oluşturulma kartındaki miktar kaydın güncel
+miktarıdır. Son 15 sınırı yalnızca görüntülemeye uygulanır. Bir kayıt veya
+sevkiyat bilerek kalıcı silinirse ilişkili yeni olayları da silinir;
+arşivleme ve tamamlama geçmişi silmez.
+
 ## Müşteri tarafından tedarik edilen malzemeler
 
 Sipariş malzemelerinde müşteri tedariki işaretini kullanmak için
