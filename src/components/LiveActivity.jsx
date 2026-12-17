@@ -92,7 +92,6 @@ export default function LiveActivity() {
                   {item.quantity != null && <div>{item.kind === "shipment" ? "Sevk edilen miktar" : "Güncel miktar"}: {valueText(item.quantity)} adet</div>}
                   {item.description && <div>{item.description}</div>}
                   {activityChanges(item.changes).map((change) => <div key={change.field}>{change.text}</div>)}
-                  {item.actor_id && <div className="live-activity-actor">Kullanıcı: {item.actor_id}</div>}
                 </div>
               </li>
             ))}

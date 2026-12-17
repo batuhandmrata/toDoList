@@ -1374,11 +1374,6 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-.live-activity-actor {
-  color: #718094;
-  font-size: 0.75rem;
-}
-
 .history-empty {
   margin: 0;
   padding: 1.1rem;
